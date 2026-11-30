@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_snackbar.dart';
 import '../../core/kana.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/providers.dart';
@@ -112,14 +113,16 @@ class _StudyPageState extends ConsumerState<StudyPage> {
   /// 학습에 쓸 카드 배열. `/kanji/:id`면 그 카드가 든 목록, 못 찾으면 카탈로그 전체.
   List<Kanji> _deck(CatalogState catalog, StudySession session) {
     final (listId, kind) = _source(catalog, session);
+    List<Kanji> items;
     if (widget.initialId != null) {
       final subDeck = catalog.itemsFor(listId, kind: kind);
-      if (subDeck.any((item) => item.id == widget.initialId)) {
-        return subDeck;
-      }
-      return catalog.kanjis;
+      items = subDeck.any((item) => item.id == widget.initialId)
+          ? subDeck
+          : catalog.kanjis;
+    } else {
+      items = catalog.itemsFor(listId, kind: kind);
     }
-    return withShuffle(catalog.itemsFor(listId, kind: kind), _shuffleNonce);
+    return withShuffle(items, _shuffleNonce);
   }
 
   @override
@@ -160,6 +163,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
         }
       },
       child: Scaffold(
+        backgroundColor: AppTheme.screenBackground(context),
         body: SafeArea(
           child: asyncCatalog.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -199,6 +203,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                       current: 0,
                       total: 0,
                       isDark: prefs.isDark,
+                      word: sourceKind == EntryKind.word,
                       canShuffle: false,
                       onBack: onHeaderBack,
                       onToggleDark: () =>
@@ -250,21 +255,21 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                     current: safeIndex + 1,
                     total: kanjis.length,
                     isDark: prefs.isDark,
-                    canShuffle: kanjis.length > 1 && widget.initialId == null,
+                    word: sourceKind == EntryKind.word,
+                    canShuffle: kanjis.length > 1,
                     onBack: onHeaderBack,
                     onToggleDark: () =>
                         ref.read(studyPrefsProvider.notifier).toggleDark(),
-                    onSearch: () => _openSearch(kanjis, l10n),
+                    onSearch: () => _openSearch(kanjis, l10n, sourceKind),
                     onShuffle: () {
                       setState(() {
                         _shuffleNonce = DateTime.now().millisecondsSinceEpoch;
                       });
                       _resetDeck();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(l10n.shuffled),
-                          duration: const Duration(seconds: 1),
-                        ),
+                      showAppSnackBar(
+                        context,
+                        message: l10n.shuffled,
+                        duration: const Duration(seconds: 1),
                       );
                     },
                   ),
@@ -322,6 +327,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                                     ),
                                     child: _KanjiFlashCard(
                                       kanji: pageKanji,
+                                      word: sourceKind == EntryKind.word,
                                       starred: catalog.isFavorite(pageKanji.id),
                                       onStar: () => ref
                                           .read(
@@ -350,7 +356,11 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                                         : const SizedBox.shrink(),
                                   ),
                                 ),
-                                _showAnswerButton(l10n, locked: answerLocked),
+                                _showAnswerButton(
+                                  l10n,
+                                  locked: answerLocked,
+                                  word: sourceKind == EntryKind.word,
+                                ),
                                 const Spacer(flex: 2),
                               ],
                             );
@@ -371,10 +381,12 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                                                 safeIndex - 1,
                                                 kanjis.length,
                                               ),
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.chevron_left,
                                         size: 40,
-                                        color: AppTheme.sakura,
+                                        color: sourceKind == EntryKind.word
+                                            ? AppTheme.wordAccent
+                                            : AppTheme.kanjiAccent,
                                       ),
                                     ),
                                     const Spacer(),
@@ -385,10 +397,12 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                                                 safeIndex + 1,
                                                 kanjis.length,
                                               ),
-                                      icon: const Icon(
+                                      icon: Icon(
                                         Icons.chevron_right,
                                         size: 40,
-                                        color: AppTheme.sakura,
+                                        color: sourceKind == EntryKind.word
+                                            ? AppTheme.wordAccent
+                                            : AppTheme.kanjiAccent,
                                       ),
                                     ),
                                   ],
@@ -409,6 +423,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                                     child: _showAnswerButton(
                                       l10n,
                                       locked: answerLocked,
+                                      word: sourceKind == EntryKind.word,
                                     ),
                                   ),
                                 ),
@@ -429,78 +444,85 @@ class _StudyPageState extends ConsumerState<StudyPage> {
     );
   }
 
-  Widget _showAnswerButton(AppLocalizations l10n, {required bool locked}) {
+  Widget _showAnswerButton(
+    AppLocalizations l10n, {
+    required bool locked,
+    required bool word,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    final bright = word ? const Color(0xFF5EEAD4) : const Color(0xFFF472B6);
+    final soft = isDark
+        ? (word ? const Color(0xFF1A3830) : const Color(0xFF3A2229))
+        : (word ? AppTheme.wordSoft : AppTheme.kanjiSoft);
+    final labelColor = locked ? (isDark ? bright : accent) : Colors.white;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-      child: Center(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (!_searchReveal && _alwaysShow) {
-              _toggleAlwaysShow(l10n);
-              return;
-            }
-            if (!_hasShownHint) {
-              _hasShownHint = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) {
-                  return;
-                }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n.doubleTapHint),
-                    duration: const Duration(seconds: 3),
-                  ),
-                );
-              });
-            }
-            setState(() => _showCurrentAnswer = !_showCurrentAnswer);
-          },
-          onDoubleTap: () => _toggleAlwaysShow(l10n),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 200),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 48,
-              vertical: 14,
-            ),
-            decoration: BoxDecoration(
-              color: locked ? const Color(0xFFFFF0F3) : AppTheme.answerPill,
-              borderRadius: BorderRadius.circular(28),
-              border: locked
-                  ? Border.all(color: AppTheme.meaningPink, width: 1.5)
-                  : null,
-            ),
-            child: locked
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.lock_rounded,
-                        size: 18,
-                        color: AppTheme.meaningPink,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.showAnswerLocked,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppTheme.meaningPink,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20,
-                        ),
-                      ),
-                    ],
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (!_searchReveal && _alwaysShow) {
+            _toggleAlwaysShow(l10n);
+            return;
+          }
+          if (!_hasShownHint) {
+            _hasShownHint = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) {
+                return;
+              }
+              showAppSnackBar(
+                context,
+                message: l10n.doubleTapHint,
+                duration: const Duration(seconds: 3),
+              );
+            });
+          }
+          setState(() => _showCurrentAnswer = !_showCurrentAnswer);
+        },
+        onDoubleTap: () => _toggleAlwaysShow(l10n),
+        child: Container(
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: locked ? soft : accent,
+            borderRadius: BorderRadius.circular(14),
+            border: locked
+                ? Border.all(
+                    color: isDark
+                        ? accent
+                        : (word
+                            ? const Color(0xFFB7DFD3)
+                            : const Color(0xFFF3C6D3)),
                   )
-                : Text(
-                    l10n.showAnswer,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFF7A3048),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 20,
-                    ),
-                  ),
+                : null,
           ),
+          child: locked
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_rounded, size: 18, color: labelColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.showAnswerLocked,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: labelColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                )
+              : Text(
+                  l10n.showAnswer,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
         ),
       ),
     );
@@ -513,19 +535,22 @@ class _StudyPageState extends ConsumerState<StudyPage> {
       _alwaysShow = on;
       _showCurrentAnswer = on;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(on ? l10n.alwaysShowOn : l10n.alwaysShowOff),
-        duration: const Duration(seconds: 2),
-      ),
+    showAppSnackBar(
+      context,
+      message: on ? l10n.alwaysShowOn : l10n.alwaysShowOff,
     );
   }
 
-  Future<void> _openSearch(List<Kanji> kanjis, AppLocalizations l10n) async {
+  Future<void> _openSearch(
+    List<Kanji> kanjis,
+    AppLocalizations l10n,
+    EntryKind? kind,
+  ) async {
     final selected = await showKanjiSearchSheet(
       context: context,
       kanjis: kanjis,
       l10n: l10n,
+      kind: kind,
     );
     if (selected == null || !mounted) {
       return;
@@ -551,6 +576,7 @@ class _StudyHeader extends StatelessWidget {
     required this.current,
     required this.total,
     required this.isDark,
+    required this.word,
     required this.canShuffle,
     required this.onBack,
     required this.onToggleDark,
@@ -563,6 +589,7 @@ class _StudyHeader extends StatelessWidget {
   final int current;
   final int total;
   final bool isDark;
+  final bool word;
   final bool canShuffle;
   final VoidCallback onBack;
   final VoidCallback onToggleDark;
@@ -571,6 +598,13 @@ class _StudyHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = AppTheme.inkColor(context);
+    final accent = isDark
+        ? (word ? const Color(0xFF5EEAD4) : const Color(0xFFF472B6))
+        : (word ? AppTheme.wordAccent : AppTheme.kanjiAccent);
+    final soft = isDark
+        ? (word ? const Color(0xFF1A3830) : const Color(0xFF3A2229))
+        : (word ? AppTheme.wordSoft : AppTheme.kanjiSoft);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
       child: Column(
@@ -585,7 +619,7 @@ class _StudyHeader extends StatelessWidget {
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: const Color(0xFFE85A7B),
+                        color: ink,
                         fontWeight: FontWeight.w700,
                         fontSize: 26,
                       ),
@@ -595,7 +629,7 @@ class _StudyHeader extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: IconButton(
                       onPressed: onBack,
-                      icon: const Icon(Icons.arrow_back),
+                      icon: Icon(Icons.arrow_back, color: ink),
                     ),
                   ),
               ],
@@ -606,43 +640,44 @@ class _StudyHeader extends StatelessWidget {
               IconButton(
                 tooltip: AppLocalizations.of(context).shuffle,
                 onPressed: canShuffle ? onShuffle : null,
-                icon: const Icon(
-                  Icons.shuffle,
-                  color: AppTheme.sakura,
-                ),
+                icon: Icon(Icons.shuffle, color: ink),
               ),
               IconButton(
                 onPressed: onToggleDark,
                 icon: Icon(
                   isDark ? Icons.dark_mode_outlined : Icons.wb_sunny_outlined,
-                  color: AppTheme.sakura,
+                  color: ink,
                 ),
               ),
               const Spacer(),
               Material(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Theme.of(context).colorScheme.surfaceContainerHighest
-                    : AppTheme.progressPill,
+                color: soft,
                 borderRadius: BorderRadius.circular(24),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: Text(
-                        '$current / $total',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                child: InkWell(
+                  onTap: onSearch,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Text(
+                          '$current / $total',
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: AppLocalizations.of(context).searchKanji,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onSearch,
-                      icon: const Icon(Icons.search, color: Color(0xFFE85A7B)),
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: AppLocalizations.of(context).searchKanji,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: onSearch,
+                        icon: Icon(Icons.search, color: accent),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -657,18 +692,37 @@ class _StudyHeader extends StatelessWidget {
 class _KanjiFlashCard extends StatelessWidget {
   const _KanjiFlashCard({
     required this.kanji,
+    required this.word,
     required this.starred,
     required this.onStar,
   });
 
   final Kanji kanji;
+  final bool word;
   final bool starred;
   final VoidCallback onStar;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
     return DecoratedBox(
-      decoration: AppTheme.softCard(context, radius: 32),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.cardColor(context) : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppTheme.cardLine(context),
+        ),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+      ),
       child: Stack(
         children: [
           Center(
@@ -678,7 +732,7 @@ class _KanjiFlashCard extends StatelessWidget {
                 child: Text(
                   kanji.literal,
                   style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        color: const Color(0xFF5C3A45),
+                        color: AppTheme.inkColor(context),
                         fontWeight: FontWeight.w500,
                         fontSize: kanji.isWord ? 72 : 96,
                       ),
@@ -693,7 +747,7 @@ class _KanjiFlashCard extends StatelessWidget {
               onPressed: onStar,
               icon: Icon(
                 starred ? Icons.favorite : Icons.favorite_border,
-                color: AppTheme.meaningPink,
+                color: accent,
               ),
             ),
           ),
@@ -722,17 +776,25 @@ class _AnswerBlock extends StatelessWidget {
         : '${l10n.cardKun}: ${_kun()} / ${l10n.cardOn}: ${_on()}';
     final example = kanji.examples.isEmpty ? null : kanji.examples.first;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final readingColor = isDark ? Colors.white70 : const Color(0xFF4B5563);
+    final exampleColor = isDark ? Colors.white60 : const Color(0xFF6B7280);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          meaning,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppTheme.meaningPink,
-            fontWeight: FontWeight.w700,
-            fontSize: 28,
-            height: 1.25,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            meaning,
+            maxLines: 1,
+            softWrap: false,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppTheme.inkColor(context),
+              fontWeight: FontWeight.w700,
+              fontSize: 28,
+              height: 1.25,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -743,9 +805,7 @@ class _AnswerBlock extends StatelessWidget {
             fontWeight: FontWeight.w600,
             fontSize: 20,
             height: 1.3,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Theme.of(context).colorScheme.onSurface
-                : const Color(0xFF5C3A45),
+            color: readingColor,
           ),
         ),
         if (example != null &&
@@ -758,8 +818,7 @@ class _AnswerBlock extends StatelessWidget {
               style: TextStyle(
                 fontSize: 16,
                 height: 1.35,
-                color:
-                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.82),
+                color: exampleColor,
               ),
             ),
           if (example.ko.isNotEmpty) ...[
@@ -770,8 +829,7 @@ class _AnswerBlock extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 height: 1.35,
-                color:
-                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72),
+                color: exampleColor,
               ),
             ),
           ],
@@ -781,13 +839,15 @@ class _AnswerBlock extends StatelessWidget {
   }
 
   String _kun() {
-    final kun = kanji.kunYomi.map((item) => item.kana).join('・');
+    final kun = kanji.kunYomi.take(3).map((item) => item.kana).join('・');
     return kun.isEmpty ? '—' : kun;
   }
 
   String _on() {
-    final on =
-        kanji.onYomi.map((item) => katakanaToHiragana(item.kana)).join('・');
+    final on = kanji.onYomi
+        .take(3)
+        .map((item) => katakanaToHiragana(item.kana))
+        .join('・');
     return on.isEmpty ? '—' : on;
   }
 }
