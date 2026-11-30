@@ -1,0 +1,301 @@
+<mxfile host="app.diagrams.net" agent="haru-tango" version="22.1.0">
+  <diagram id="haru-tango-shori" name="処理全体図">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1760" pageHeight="1180" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="하루 탄고 処理全体図&#10;입력 → 처리 → 보관 → 출력. 화살표는 실제 읽기·쓰기 방향이다." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;fontColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="30" y="12" width="1100" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="titleNote" value="CrewAI 없음. AI는 FastAPI + OpenAI.&#10;사용자 JSON Import/Export, Hive, 학습 진도·오답 영속은 없다." style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;fontSize=12;fontColor=#4B5563;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="12" width="620" height="56" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="g1" value="1. 입력 / 외부 소스" style="swimlane;fontStyle=1;align=center;startSize=36;horizontal=1;html=1;collapsible=0;fillColor=#F8FAFC;strokeColor=#64748B;fontSize=14;fontColor=#1F2937;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="80" width="360" height="760" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_seed" value="&lt;b&gt;번들 시드 JSON&lt;/b&gt;&lt;br&gt;assets/data/lists.json&lt;br&gt;kanji/beg · mid · adv.json&lt;br&gt;word/verb_beg · mid · adv.json&lt;br&gt;&lt;font color=&quot;#4B5563&quot;&gt;Kanji.fromJson · 켤 때마다 다시 읽음&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;verticalAlign=middle;" vertex="1" parent="g1">
+          <mxGeometry x="16" y="52" width="328" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_user" value="&lt;b&gt;사용자 입력&lt;/b&gt;&lt;br&gt;종류 kanji / word&lt;br&gt;목록 이름, 카드 폼&lt;br&gt;검색어, 퀴즈 답, 즐겨찾기&lt;br&gt;&lt;font color=&quot;#4B5563&quot;&gt;화면 조작이 여기로 들어온다&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;verticalAlign=middle;" vertex="1" parent="g1">
+          <mxGeometry x="16" y="200" width="328" height="124" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_dictasset" value="&lt;b&gt;사전 원본 에셋&lt;/b&gt;&lt;br&gt;assets/db/dictionary.db&lt;br&gt;scripts/build_dictionary_db.py&lt;br&gt;&lt;font color=&quot;#4B5563&quot;&gt;시드 + KANJIDIC + Wiktionary&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;verticalAlign=middle;" vertex="1" parent="g1">
+          <mxGeometry x="16" y="342" width="328" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_ai" value="&lt;b&gt;AI API&lt;/b&gt;&lt;br&gt;POST /api/suggestions&lt;br&gt;kanji-kr.onrender.com&lt;br&gt;backend/flow.py · OpenAI&lt;br&gt;&lt;font color=&quot;#4B5563&quot;&gt;entry_type: kanji | word&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8CECC;strokeColor=#B85450;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;verticalAlign=middle;" vertex="1" parent="g1">
+          <mxGeometry x="16" y="460" width="328" height="118" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_noimport" value="&lt;b&gt;외부 사용자 JSON&lt;/b&gt;&lt;br&gt;가져오기 / 내보내기 없음&lt;br&gt;&lt;font color=&quot;#6B7280&quot;&gt;UserData JSON은 앱이 직접 쓴다&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#9CA3AF;dashed=1;fontSize=12;fontColor=#4B5563;align=left;spacingLeft=10;verticalAlign=middle;" vertex="1" parent="g1">
+          <mxGeometry x="16" y="598" width="328" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="g2" value="2. 상태 관리 / 비즈니스 로직" style="swimlane;fontStyle=1;align=center;startSize=36;horizontal=1;html=1;collapsible=0;fillColor=#F8FAFC;strokeColor=#64748B;fontSize=14;fontColor=#1F2937;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="430" y="80" width="460" height="760" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_repo" value="&lt;b&gt;KanjiRepository&lt;/b&gt;&lt;br&gt;ensureReady · addUserKanji · updateKanji · toggleFavorite&lt;br&gt;시드 로드 후 사용자 분량을 upsert" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="52" width="428" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_mem" value="&lt;b&gt;AppDatabase&lt;/b&gt; · 세션 Map (비영속)&lt;br&gt;Map&amp;lt;String, Kanji&amp;gt; · favoriteIds&lt;br&gt;프로세스가 끝나면 사라진다" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="134" width="428" height="64" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_cat" value="&lt;b&gt;CatalogController&lt;/b&gt; · catalogControllerProvider&lt;br&gt;CatalogState 스냅샷. 쓰기 뒤 _reload&lt;br&gt;createUserDeck · renameUserList · deleteUserList" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="212" width="428" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_filter" value="&lt;b&gt;study_filter.dart&lt;/b&gt;&lt;br&gt;itemsForList · composeListsForKind · withShuffle" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="296" width="428" height="52" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_sess" value="&lt;b&gt;StudySessionNotifier&lt;/b&gt;&lt;br&gt;kind · listId&lt;br&gt;shuffleNonce는 메모리만" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#D79B00;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="362" width="206" height="78" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_prefs" value="&lt;b&gt;StudyPrefsNotifier&lt;/b&gt;&lt;br&gt;isDark만 저장&lt;br&gt;정답 고정은 화면 State" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF7ED;strokeColor=#D79B00;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="238" y="362" width="206" height="78" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_quiz" value="&lt;b&gt;quiz_builder.buildQuiz&lt;/b&gt; · QuizSessionNotifier&lt;br&gt;QuizQuestion, 점수, _wrongAnswers&lt;br&gt;화면을 닫으면 사라진다. 디스크에 안 쓴다." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="456" width="428" height="72" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_dictsvc" value="&lt;b&gt;DictionaryDbService&lt;/b&gt; · dictionaryDbProvider&lt;br&gt;search · entryForLiteral · 읽기 전용" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#6B7280;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="544" width="428" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_aisvc" value="&lt;b&gt;AiService.getSuggestions&lt;/b&gt;&lt;br&gt;응답을 Kanji로 파싱. 고르기 전에는 저장하지 않는다." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#B85450;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g2">
+          <mxGeometry x="16" y="616" width="428" height="56" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="g3" value="3. 로컬 영속 저장소" style="swimlane;fontStyle=1;align=center;startSize=36;horizontal=1;html=1;collapsible=0;fillColor=#F8FAFC;strokeColor=#64748B;fontSize=14;fontColor=#1F2937;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="930" y="80" width="360" height="760" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_userstore" value="&lt;b&gt;UserStore&lt;/b&gt;&lt;br&gt;키 kanji_kr_user_v1&lt;br&gt;UserData JSON&lt;br&gt;iOS/Android kanji_kr_user.json&lt;br&gt;웹 localStorage" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=18;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;fontColor=#1F2937;" vertex="1" parent="g3">
+          <mxGeometry x="40" y="70" width="280" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_mig" value="SharedPreferences&lt;br&gt;같은 키가 있으면 최초 1회만 이전" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#9CA3AF;dashed=1;fontSize=12;fontColor=#4B5563;" vertex="1" parent="g3">
+          <mxGeometry x="40" y="260" width="280" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_sqldb" value="&lt;b&gt;dictionary.db&lt;/b&gt;&lt;br&gt;SQLite 읽기 전용&lt;br&gt;entries · entries_fts&lt;br&gt;버전 kDictionaryDbVersion = 4&lt;br&gt;웹은 IndexedDB" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=18;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=12;fontColor=#1F2937;" vertex="1" parent="g3">
+          <mxGeometry x="40" y="350" width="280" height="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_nohive" value="Hive 없음&lt;br&gt;카탈로그용 SQLite 없음&lt;br&gt;진도·오답 테이블 없음" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#9CA3AF;dashed=1;fontSize=12;fontColor=#4B5563;" vertex="1" parent="g3">
+          <mxGeometry x="40" y="560" width="280" height="72" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="g4" value="4. 화면 출력" style="swimlane;fontStyle=1;align=center;startSize=36;horizontal=1;html=1;collapsible=0;fillColor=#F8FAFC;strokeColor=#64748B;fontSize=14;fontColor=#1F2937;rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="1330" y="80" width="390" height="760" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_shell" value="&lt;b&gt;AppShell&lt;/b&gt; · GoRouter StatefulShellRoute&lt;br&gt;아래 화면이 CatalogState · StudySession을 구독" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="50" width="358" height="52" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_home" value="&lt;b&gt;홈&lt;/b&gt; · StudyPage  /&lt;br&gt;한자 / 단어 선택 · HomeBrowseBody" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="116" width="358" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_study" value="&lt;b&gt;카드 학습&lt;/b&gt; · /study/:listId · /kanji/:id&lt;br&gt;인덱스·정답 표시는 화면 State" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="186" width="358" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_deck" value="&lt;b&gt;한자장 · 단어장&lt;/b&gt; · KanjiListPage&lt;br&gt;/list · /deck/:listId?kind=" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="256" width="358" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_quizui" value="&lt;b&gt;퀴즈&lt;/b&gt; · QuizPage · /quiz/:listId&lt;br&gt;20문항 세트. 오답은 이 화면에서만 유지" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="326" width="358" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_search" value="&lt;b&gt;검색&lt;/b&gt; · SearchPage · /search&lt;br&gt;사전 행을 고르면 목록에 사용자 카드로 복사" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="396" width="358" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="c_add" value="&lt;b&gt;추가 · 수정&lt;/b&gt; · KanjiAddPage&lt;br&gt;/add · /edit/:id&lt;br&gt;AI 추천은 폼을 채울 뿐, 저장은 addUserKanji" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;fontColor=#1F2937;align=left;spacingLeft=10;" vertex="1" parent="g4">
+          <mxGeometry x="16" y="466" width="358" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="legend" value="凡例" style="swimlane;fontStyle=1;align=left;startSize=28;horizontal=1;html=1;collapsible=0;fillColor=#FFFFFF;strokeColor=#64748B;fontSize=13;fontColor=#1F2937;rounded=0;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="30" y="860" width="1690" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg1" value="에셋 데이터&#10;시드 JSON, dictionary.db 원본" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="legend">
+          <mxGeometry x="16" y="40" width="250" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg2" value="사용자 생성 데이터&#10;입력, UserData 필드" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="legend">
+          <mxGeometry x="280" y="40" width="230" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg3" value="로컬 저장소&#10;UserStore JSON, SQLite" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=11;" vertex="1" parent="legend">
+          <mxGeometry x="524" y="36" width="200" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg4" value="UI · 세션 상태&#10;메모리만, 재시작 시 소멸" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="legend">
+          <mxGeometry x="740" y="40" width="230" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg5" value="화면&#10;GoRouter 출력" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="legend">
+          <mxGeometry x="984" y="40" width="170" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg6" value="외부 API&#10;저장하지 않는 추천" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F8CECC;strokeColor=#B85450;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="legend">
+          <mxGeometry x="1168" y="40" width="180" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="lg7" value="없음 / 1회성&#10;점선" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F3F4F6;strokeColor=#9CA3AF;dashed=1;fontSize=11;align=left;spacingLeft=8;" vertex="1" parent="legend">
+          <mxGeometry x="1362" y="40" width="150" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="lgNote" value="UserData 키: favoriteIds, userKanjis, isDark, selectedKind, selectedListId, userDecks, userListTitle, userListHidden, seedRevision (kSeedRevision=2). alwaysShowAnswer 필드는 남아 있으나 화면은 쓰지 않는다." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#4B5563;" vertex="1" parent="legend">
+          <mxGeometry x="16" y="100" width="1650" height="36" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#6C8EBF;fontSize=11;fontColor=#1E3A5F;" edge="1" parent="1" source="c_seed" target="c_repo">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1l" value="시드 로드" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#1E3A5F;" vertex="1" connectable="0" parent="e1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#9673A6;fontSize=11;" edge="1" parent="1" source="c_repo" target="c_mem">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2l" value="upsertKanji" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#5B3A6E;" vertex="1" connectable="0" parent="e2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D79B00;fontSize=11;exitX=0;exitY=0.35;entryX=1;entryY=0.5;" edge="1" parent="1" source="c_userstore" target="c_repo">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3l" value="기존 userKanjis · favoriteIds" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#92400E;" vertex="1" connectable="0" parent="e3">
+          <mxGeometry x="0.1" relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#9673A6;" edge="1" parent="1" source="c_mem" target="c_cat">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4l" value="스냅샷" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#5B3A6E;" vertex="1" connectable="0" parent="e4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D79B00;exitX=0;exitY=0.7;entryX=1;entryY=0.5;" edge="1" parent="1" source="c_userstore" target="c_cat">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5l" value="userDecks · 목록 이름" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#92400E;" vertex="1" connectable="0" parent="e5">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#6B7280;" edge="1" parent="1" source="c_cat" target="c_filter">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D6B656;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_filter" target="c_shell">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1280" y="402"/>
+              <mxPoint x="1280" y="156"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7l" value="CatalogState" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#854D0E;" vertex="1" connectable="0" parent="e7">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D79B00;exitX=1;exitY=0.35;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_user" target="c_sess">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8l" value="selectKind" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#92400E;" vertex="1" connectable="0" parent="e8">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D79B00;exitX=1;exitY=0.7;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_user" target="c_cat">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9l" value="목록·카드 CRUD" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#92400E;" vertex="1" connectable="0" parent="e9">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82B366;exitX=1;exitY=0.5;entryX=0;entryY=0.25;" edge="1" parent="1" source="c_sess" target="c_userstore">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10l" value="selectedKind" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#166534;" vertex="1" connectable="0" parent="e10">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82B366;exitX=1;exitY=0.5;entryX=0;entryY=0.55;" edge="1" parent="1" source="c_prefs" target="c_userstore">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e11l" value="isDark" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#166534;" vertex="1" connectable="0" parent="e11">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82B366;exitX=1;exitY=0.25;entryX=0;entryY=0.8;" edge="1" parent="1" source="c_cat" target="c_userstore">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e12l" value="patch" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#166534;" vertex="1" connectable="0" parent="e12">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#6C8EBF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_dictasset" target="c_dictsvc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e13l" value="에셋 바이트" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#1E3A5F;" vertex="1" connectable="0" parent="e13">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82B366;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_dictsvc" target="c_sqldb">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e14l" value="버전이 낮으면 복사" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#166534;" vertex="1" connectable="0" parent="e14">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#82B366;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_sqldb" target="c_search">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e15l" value="search" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#166534;" vertex="1" connectable="0" parent="e15">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D79B00;dashed=1;exitX=0;exitY=0.75;entryX=1;entryY=0.75;" edge="1" parent="1" source="c_search" target="c_cat">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1280" y="520"/>
+              <mxPoint x="1280" y="327"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16l" value="toKanji → addUserKanji" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#92400E;" vertex="1" connectable="0" parent="e16">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B85450;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_ai" target="c_aisvc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e17l" value="suggestions" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#991B1B;" vertex="1" connectable="0" parent="e17">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e18" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#B85450;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_aisvc" target="c_add">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1280" y="724"/>
+              <mxPoint x="1280" y="581"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e18l" value="폼에만 채움" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#991B1B;" vertex="1" connectable="0" parent="e18">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e19" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#D79B00;exitX=0;exitY=0.8;entryX=1;entryY=0.85;" edge="1" parent="1" source="c_add" target="c_cat">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1260" y="602"/>
+              <mxPoint x="1260" y="351"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e19l" value="저장" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#92400E;" vertex="1" connectable="0" parent="e19">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e20" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#9673A6;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_quiz" target="c_quizui">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e20l" value="메모리만" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#5B3A6E;" vertex="1" connectable="0" parent="e20">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e21" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;strokeColor=#9CA3AF;dashed=1;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_mig" target="c_userstore">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e21l" value="1회 이전" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#4B5563;" vertex="1" connectable="0" parent="e21">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
