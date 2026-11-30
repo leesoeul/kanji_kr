@@ -1,7 +1,11 @@
 {
   "@@locale": "ko",
   "appTitle": "하루 탄고",
-  "homeTitle": "플래시카드",
+  "homeTitle": "카드 학습",
+  "homeLead": "오늘 학습할 모드를 선택해 주세요.",
+  "homeHeadline": "나만의 일본어 단어장",
+  "kindKanjiBlurb": "음독·훈독과 예문 학습",
+  "kindWordBlurb": "필수 동사와 표현 학습",
   "todayReview": "오늘 복습",
   "reviewCount": "{count}장",
   "@reviewCount": {
@@ -16,6 +20,8 @@
   "koreanMeaning": "한국어 뜻",
   "examples": "예문",
   "kanjiList": "목록",
+  "deckKanji": "한자장",
+  "deckWord": "단어장",
   "settings": "설정",
   "quizComingSoon": "퀴즈는 곧 제공됩니다",
   "quizTitle": "퀴즈",
@@ -30,9 +36,24 @@
   "kindKanji": "한자",
   "kindWord": "단어",
   "pickKindTitle": "한자 / 단어",
-  "pickListTitle": "목록을 고르세요",
-  "pickPracticeList": "연습할 목록을 고르세요",
-  "pickManageList": "단어를 한눈에 보고 관리하세요",
+  "pickListTitle": "{kind} 목록을 고르세요",
+  "@pickListTitle": {
+    "placeholders": {
+      "kind": { "type": "String" }
+    }
+  },
+  "pickPracticeList": "학습할 {kind} 목록을 고르세요",
+  "@pickPracticeList": {
+    "placeholders": {
+      "kind": { "type": "String" }
+    }
+  },
+  "pickManageList": "{kind}를 한눈에 보고 관리하세요",
+  "@pickManageList": {
+    "placeholders": {
+      "kind": { "type": "String" }
+    }
+  },
   "practiceLabel": "연습",
   "emptyPracticeList": "아직 등록된 단어가 없습니다",
   "readingLabel": "읽기",
@@ -55,13 +76,14 @@
   "quizNextArrow": "다음 >",
   "quizCorrectLabel": "맞힌 개수",
   "quizWrongList": "틀린 문제",
-  "quizAllCorrect": "모두 맞혔어요",
+  "quizAllCorrect": "모든 문제를 맞혔어요!",
   "quizRetryWrong": "틀린 문제만 다시 풀기 ({count}문제)",
   "@quizRetryWrong": {
     "placeholders": {
       "count": { "type": "int" }
     }
   },
+  "quizBackToList": "목록으로 돌아가기",
   "quizNextSet": "다음 퀴즈로 넘어가기 (다음 {count}문제)",
   "@quizNextSet": {
     "placeholders": {
@@ -100,7 +122,15 @@
   "addItem": "추가",
   "addWord": "단어 추가",
   "addList": "목록 추가",
+  "addDeckKanji": "한자장 추가",
+  "addDeckWord": "단어장 추가",
   "newList": "새 목록 만들기",
+  "newDeckKanji": "새 한자장 만들기",
+  "newDeckWord": "새 단어장 만들기",
+  "duplicateDeckKanji": "이미 같은 이름의 한자장이 있습니다.",
+  "duplicateDeckWord": "이미 같은 이름의 단어장이 있습니다.",
+  "listNameHint": "목록 이름을 입력해주세요.",
+  "createListAction": "만들기",
   "renameList": "이름 변경",
   "deleteList": "목록 삭제",
   "listNameLabel": "목록 이름",
@@ -110,9 +140,10 @@
       "name": { "type": "String" }
     }
   },
-  "deleteListBody": "목록 안의 단어 {count}개도 함께 삭제됩니다.",
+  "deleteListBody": "목록 안의 {kind} {count}개도 함께 삭제됩니다.",
   "@deleteListBody": {
     "placeholders": {
+      "kind": { "type": "String" },
       "count": { "type": "int" }
     }
   },
@@ -148,8 +179,10 @@
   },
   "addKanji": "한자 추가",
   "editKanji": "한자 수정",
+  "editWord": "단어 수정",
   "literalLabel": "한자",
   "meaningHint": "예: 산",
+  "meaningHintWord": "예: 등산",
   "onYomiHint": "예: さん",
   "kunYomiHint": "예: やま",
   "exampleJp": "예문 (일본어)",
@@ -172,13 +205,14 @@
   "searchKanji": "검색",
   "searchHint": "한자, 단어, 뜻, 읽기",
   "noSearchResults": "검색 결과가 없습니다",
-  "alwaysShowOn": "이제부터 정답을 보여 줍니다",
+  "alwaysShowOn": "이제부터 정답을 보여줍니다",
   "alwaysShowOff": "이제부터 정답을 숨깁니다",
   "doubleTapHint": "💡 \"정답\"를 두 번 탭하면 정답이 항상 표시됩니다.",
   "aiAutocomplete": "AI 자동완성",
   "aiSuggestions": "AI 추천",
   "aiLoadingSuggestions": "AI가 추천 중...",
-  "aiConnectionError": "연결할 수 없습니다. 네트워크를 확인해 주세요.",
+  "aiConnectionTitle": "인터넷 연결이 필요해요",
+  "aiConnectionError": "AI 기능은 인터넷에 연결된 상태에서만 사용할 수 있어요.\nWi-Fi 또는 데이터 연결을 확인한 뒤 다시 시도해 주세요.",
   "aiRetry": "다시 시도",
   "fillWithThis": "이 내용으로 채우기",
   "requiredFieldMark": "*",
@@ -191,12 +225,28 @@
   "filterWord": "단어",
   "addToMyList": "추가",
   "pickTargetList": "어느 목록에 넣을까요?",
+  "pickTargetKanji": "어느 한자장에 넣을까요?",
+  "pickTargetWord": "어느 단어장에 넣을까요?",
   "addedToList": "'{name}'에 추가했어요",
   "@addedToList": {
     "placeholders": {
       "name": { "type": "String" }
     }
   },
+  "addedKindToList": "'{name}'에 {kind}를 추가했어요",
+  "@addedKindToList": {
+    "placeholders": {
+      "name": { "type": "String" },
+      "kind": { "type": "String" }
+    }
+  },
+  "snackbarGo": "이동",
   "aiFindAndAdd": "원하는 단어가 없나요? AI로 찾아서 추가하기",
-  "dictionaryEmptyQuery": "찾고 싶은 단어를 입력해 보세요"
+  "dictionaryEmptyQuery": "찾고 싶은 한자나 단어를 입력해 보세요",
+  "dictionaryEmptyQueryKind": "찾고 싶은 {kind}를 입력해 보세요",
+  "@dictionaryEmptyQueryKind": {
+    "placeholders": {
+      "kind": { "type": "String" }
+    }
+  }
 }

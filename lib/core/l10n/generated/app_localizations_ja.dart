@@ -12,7 +12,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appTitle => '漢字学習';
 
   @override
-  String get homeTitle => 'フラッシュカード';
+  String get homeTitle => 'カード学習';
+
+  @override
+  String get homeLead => '今日学ぶモードを選んでください。';
+
+  @override
+  String get homeHeadline => '自分だけの日本語単語帳';
+
+  @override
+  String get kindKanjiBlurb => '音読み・訓読みと例文';
+
+  @override
+  String get kindWordBlurb => '必須の語彙と表現';
 
   @override
   String get todayReview => '今日の復習';
@@ -44,6 +56,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get kanjiList => '一覧';
 
   @override
+  String get deckKanji => '漢字帳';
+
+  @override
+  String get deckWord => '単語帳';
+
+  @override
   String get settings => '設定';
 
   @override
@@ -73,13 +91,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pickKindTitle => '漢字 / 単語';
 
   @override
-  String get pickListTitle => '一覧を選んでください';
+  String pickListTitle(String kind) {
+    return '$kindの一覧を選んでください';
+  }
 
   @override
-  String get pickPracticeList => '練習する一覧を選んでください';
+  String pickPracticeList(String kind) {
+    return '学ぶ$kindの一覧を選んでください';
+  }
 
   @override
-  String get pickManageList => '単語を一覧で管理できます';
+  String pickManageList(String kind) {
+    return '$kindを一覧で管理できます';
+  }
 
   @override
   String get practiceLabel => '練習';
@@ -132,12 +156,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get quizWrongList => '間違えた問題';
 
   @override
-  String get quizAllCorrect => '全問正解です';
+  String get quizAllCorrect => 'すべての問題に正解しました！';
 
   @override
   String quizRetryWrong(int count) {
     return '間違えた問題だけやり直す（$count問）';
   }
+
+  @override
+  String get quizBackToList => '一覧に戻る';
 
   @override
   String quizNextSet(int count) {
@@ -199,7 +226,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get addList => '一覧を追加';
 
   @override
+  String get addDeckKanji => '漢字帳を追加';
+
+  @override
+  String get addDeckWord => '単語帳を追加';
+
+  @override
   String get newList => '新しい一覧を作る';
+
+  @override
+  String get newDeckKanji => '新しい漢字帳を作る';
+
+  @override
+  String get newDeckWord => '新しい単語帳を作る';
+
+  @override
+  String get duplicateDeckKanji => 'すでに同じ名前の漢字帳があります。';
+
+  @override
+  String get duplicateDeckWord => 'すでに同じ名前の単語帳があります。';
+
+  @override
+  String get listNameHint => '一覧の名前を入力してください。';
+
+  @override
+  String get createListAction => '作る';
 
   @override
   String get renameList => '名前を変更';
@@ -216,8 +267,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String deleteListBody(int count) {
-    return '一覧の中の単語$count個も削除されます。';
+  String deleteListBody(String kind, int count) {
+    return '一覧の中の$kind$count個も削除されます。';
   }
 
   @override
@@ -265,10 +316,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editKanji => '漢字を編集';
 
   @override
+  String get editWord => '単語を編集';
+
+  @override
   String get literalLabel => '漢字';
 
   @override
   String get meaningHint => '例: 山';
+
+  @override
+  String get meaningHintWord => '例: 登山';
 
   @override
   String get onYomiHint => '例: さん';
@@ -355,7 +412,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aiLoadingSuggestions => 'AIが推薦中...';
 
   @override
-  String get aiConnectionError => '接続できません。ネットワークを確認してください。';
+  String get aiConnectionTitle => 'インターネット接続が必要です';
+
+  @override
+  String get aiConnectionError =>
+      'AI機能はインターネットに接続しているときだけ使えます。\nWi-Fiまたはモバイルデータを確認して、もう一度お試しください。';
 
   @override
   String get aiRetry => '再試行';
@@ -394,13 +455,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pickTargetList => 'どの一覧に入れますか？';
 
   @override
+  String get pickTargetKanji => 'どの漢字帳に入れますか？';
+
+  @override
+  String get pickTargetWord => 'どの単語帳に入れますか？';
+
+  @override
   String addedToList(String name) {
     return '「$name」に追加しました';
   }
 
   @override
+  String addedKindToList(String name, String kind) {
+    return '「$name」に$kindを追加しました';
+  }
+
+  @override
+  String get snackbarGo => '移動';
+
+  @override
   String get aiFindAndAdd => '見つかりませんか？AIで探して追加する';
 
   @override
-  String get dictionaryEmptyQuery => '探したい単語を入力してください';
+  String get dictionaryEmptyQuery => '探したい漢字か単語を入力してください';
+
+  @override
+  String dictionaryEmptyQueryKind(String kind) {
+    return '探したい$kindを入力してください';
+  }
 }

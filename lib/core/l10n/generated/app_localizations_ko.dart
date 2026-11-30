@@ -12,7 +12,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appTitle => '하루 탄고';
 
   @override
-  String get homeTitle => '플래시카드';
+  String get homeTitle => '카드 학습';
+
+  @override
+  String get homeLead => '오늘 학습할 모드를 선택해 주세요.';
+
+  @override
+  String get homeHeadline => '나만의 일본어 단어장';
+
+  @override
+  String get kindKanjiBlurb => '음독·훈독과 예문 학습';
+
+  @override
+  String get kindWordBlurb => '필수 동사와 표현 학습';
 
   @override
   String get todayReview => '오늘 복습';
@@ -44,6 +56,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get kanjiList => '목록';
 
   @override
+  String get deckKanji => '한자장';
+
+  @override
+  String get deckWord => '단어장';
+
+  @override
   String get settings => '설정';
 
   @override
@@ -73,13 +91,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pickKindTitle => '한자 / 단어';
 
   @override
-  String get pickListTitle => '목록을 고르세요';
+  String pickListTitle(String kind) {
+    return '$kind 목록을 고르세요';
+  }
 
   @override
-  String get pickPracticeList => '연습할 목록을 고르세요';
+  String pickPracticeList(String kind) {
+    return '학습할 $kind 목록을 고르세요';
+  }
 
   @override
-  String get pickManageList => '단어를 한눈에 보고 관리하세요';
+  String pickManageList(String kind) {
+    return '$kind를 한눈에 보고 관리하세요';
+  }
 
   @override
   String get practiceLabel => '연습';
@@ -132,12 +156,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get quizWrongList => '틀린 문제';
 
   @override
-  String get quizAllCorrect => '모두 맞혔어요';
+  String get quizAllCorrect => '모든 문제를 맞혔어요!';
 
   @override
   String quizRetryWrong(int count) {
     return '틀린 문제만 다시 풀기 ($count문제)';
   }
+
+  @override
+  String get quizBackToList => '목록으로 돌아가기';
 
   @override
   String quizNextSet(int count) {
@@ -199,7 +226,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get addList => '목록 추가';
 
   @override
+  String get addDeckKanji => '한자장 추가';
+
+  @override
+  String get addDeckWord => '단어장 추가';
+
+  @override
   String get newList => '새 목록 만들기';
+
+  @override
+  String get newDeckKanji => '새 한자장 만들기';
+
+  @override
+  String get newDeckWord => '새 단어장 만들기';
+
+  @override
+  String get duplicateDeckKanji => '이미 같은 이름의 한자장이 있습니다.';
+
+  @override
+  String get duplicateDeckWord => '이미 같은 이름의 단어장이 있습니다.';
+
+  @override
+  String get listNameHint => '목록 이름을 입력해주세요.';
+
+  @override
+  String get createListAction => '만들기';
 
   @override
   String get renameList => '이름 변경';
@@ -216,8 +267,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String deleteListBody(int count) {
-    return '목록 안의 단어 $count개도 함께 삭제됩니다.';
+  String deleteListBody(String kind, int count) {
+    return '목록 안의 $kind $count개도 함께 삭제됩니다.';
   }
 
   @override
@@ -265,10 +316,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editKanji => '한자 수정';
 
   @override
+  String get editWord => '단어 수정';
+
+  @override
   String get literalLabel => '한자';
 
   @override
   String get meaningHint => '예: 산';
+
+  @override
+  String get meaningHintWord => '예: 등산';
 
   @override
   String get onYomiHint => '예: さん';
@@ -337,7 +394,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get noSearchResults => '검색 결과가 없습니다';
 
   @override
-  String get alwaysShowOn => '이제부터 정답을 보여 줍니다';
+  String get alwaysShowOn => '이제부터 정답을 보여줍니다';
 
   @override
   String get alwaysShowOff => '이제부터 정답을 숨깁니다';
@@ -355,7 +412,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aiLoadingSuggestions => 'AI가 추천 중...';
 
   @override
-  String get aiConnectionError => '연결할 수 없습니다. 네트워크를 확인해 주세요.';
+  String get aiConnectionTitle => '인터넷 연결이 필요해요';
+
+  @override
+  String get aiConnectionError =>
+      'AI 기능은 인터넷에 연결된 상태에서만 사용할 수 있어요.\nWi-Fi 또는 데이터 연결을 확인한 뒤 다시 시도해 주세요.';
 
   @override
   String get aiRetry => '다시 시도';
@@ -394,13 +455,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pickTargetList => '어느 목록에 넣을까요?';
 
   @override
+  String get pickTargetKanji => '어느 한자장에 넣을까요?';
+
+  @override
+  String get pickTargetWord => '어느 단어장에 넣을까요?';
+
+  @override
   String addedToList(String name) {
     return '\'$name\'에 추가했어요';
   }
 
   @override
+  String addedKindToList(String name, String kind) {
+    return '\'$name\'에 $kind를 추가했어요';
+  }
+
+  @override
+  String get snackbarGo => '이동';
+
+  @override
   String get aiFindAndAdd => '원하는 단어가 없나요? AI로 찾아서 추가하기';
 
   @override
-  String get dictionaryEmptyQuery => '찾고 싶은 단어를 입력해 보세요';
+  String get dictionaryEmptyQuery => '찾고 싶은 한자나 단어를 입력해 보세요';
+
+  @override
+  String dictionaryEmptyQueryKind(String kind) {
+    return '찾고 싶은 $kind를 입력해 보세요';
+  }
 }

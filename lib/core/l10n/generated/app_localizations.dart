@@ -107,8 +107,32 @@ abstract class AppLocalizations {
   /// No description provided for @homeTitle.
   ///
   /// In ko, this message translates to:
-  /// **'플래시카드'**
+  /// **'카드 학습'**
   String get homeTitle;
+
+  /// No description provided for @homeLead.
+  ///
+  /// In ko, this message translates to:
+  /// **'오늘 학습할 모드를 선택해 주세요.'**
+  String get homeLead;
+
+  /// No description provided for @homeHeadline.
+  ///
+  /// In ko, this message translates to:
+  /// **'나만의 일본어 단어장'**
+  String get homeHeadline;
+
+  /// No description provided for @kindKanjiBlurb.
+  ///
+  /// In ko, this message translates to:
+  /// **'음독·훈독과 예문 학습'**
+  String get kindKanjiBlurb;
+
+  /// No description provided for @kindWordBlurb.
+  ///
+  /// In ko, this message translates to:
+  /// **'필수 동사와 표현 학습'**
+  String get kindWordBlurb;
 
   /// No description provided for @todayReview.
   ///
@@ -163,6 +187,18 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'목록'**
   String get kanjiList;
+
+  /// No description provided for @deckKanji.
+  ///
+  /// In ko, this message translates to:
+  /// **'한자장'**
+  String get deckKanji;
+
+  /// No description provided for @deckWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'단어장'**
+  String get deckWord;
 
   /// No description provided for @settings.
   ///
@@ -221,20 +257,20 @@ abstract class AppLocalizations {
   /// No description provided for @pickListTitle.
   ///
   /// In ko, this message translates to:
-  /// **'목록을 고르세요'**
-  String get pickListTitle;
+  /// **'{kind} 목록을 고르세요'**
+  String pickListTitle(String kind);
 
   /// No description provided for @pickPracticeList.
   ///
   /// In ko, this message translates to:
-  /// **'연습할 목록을 고르세요'**
-  String get pickPracticeList;
+  /// **'학습할 {kind} 목록을 고르세요'**
+  String pickPracticeList(String kind);
 
   /// No description provided for @pickManageList.
   ///
   /// In ko, this message translates to:
-  /// **'단어를 한눈에 보고 관리하세요'**
-  String get pickManageList;
+  /// **'{kind}를 한눈에 보고 관리하세요'**
+  String pickManageList(String kind);
 
   /// No description provided for @practiceLabel.
   ///
@@ -335,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @quizAllCorrect.
   ///
   /// In ko, this message translates to:
-  /// **'모두 맞혔어요'**
+  /// **'모든 문제를 맞혔어요!'**
   String get quizAllCorrect;
 
   /// No description provided for @quizRetryWrong.
@@ -343,6 +379,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'틀린 문제만 다시 풀기 ({count}문제)'**
   String quizRetryWrong(int count);
+
+  /// No description provided for @quizBackToList.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록으로 돌아가기'**
+  String get quizBackToList;
 
   /// No description provided for @quizNextSet.
   ///
@@ -446,11 +488,59 @@ abstract class AppLocalizations {
   /// **'목록 추가'**
   String get addList;
 
+  /// No description provided for @addDeckKanji.
+  ///
+  /// In ko, this message translates to:
+  /// **'한자장 추가'**
+  String get addDeckKanji;
+
+  /// No description provided for @addDeckWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'단어장 추가'**
+  String get addDeckWord;
+
   /// No description provided for @newList.
   ///
   /// In ko, this message translates to:
   /// **'새 목록 만들기'**
   String get newList;
+
+  /// No description provided for @newDeckKanji.
+  ///
+  /// In ko, this message translates to:
+  /// **'새 한자장 만들기'**
+  String get newDeckKanji;
+
+  /// No description provided for @newDeckWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'새 단어장 만들기'**
+  String get newDeckWord;
+
+  /// No description provided for @duplicateDeckKanji.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 같은 이름의 한자장이 있습니다.'**
+  String get duplicateDeckKanji;
+
+  /// No description provided for @duplicateDeckWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'이미 같은 이름의 단어장이 있습니다.'**
+  String get duplicateDeckWord;
+
+  /// No description provided for @listNameHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록 이름을 입력해주세요.'**
+  String get listNameHint;
+
+  /// No description provided for @createListAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'만들기'**
+  String get createListAction;
 
   /// No description provided for @renameList.
   ///
@@ -479,8 +569,8 @@ abstract class AppLocalizations {
   /// No description provided for @deleteListBody.
   ///
   /// In ko, this message translates to:
-  /// **'목록 안의 단어 {count}개도 함께 삭제됩니다.'**
-  String deleteListBody(int count);
+  /// **'목록 안의 {kind} {count}개도 함께 삭제됩니다.'**
+  String deleteListBody(String kind, int count);
 
   /// No description provided for @emptyList.
   ///
@@ -554,6 +644,12 @@ abstract class AppLocalizations {
   /// **'한자 수정'**
   String get editKanji;
 
+  /// No description provided for @editWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'단어 수정'**
+  String get editWord;
+
   /// No description provided for @literalLabel.
   ///
   /// In ko, this message translates to:
@@ -565,6 +661,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'예: 산'**
   String get meaningHint;
+
+  /// No description provided for @meaningHintWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'예: 등산'**
+  String get meaningHintWord;
 
   /// No description provided for @onYomiHint.
   ///
@@ -701,7 +803,7 @@ abstract class AppLocalizations {
   /// No description provided for @alwaysShowOn.
   ///
   /// In ko, this message translates to:
-  /// **'이제부터 정답을 보여 줍니다'**
+  /// **'이제부터 정답을 보여줍니다'**
   String get alwaysShowOn;
 
   /// No description provided for @alwaysShowOff.
@@ -734,10 +836,16 @@ abstract class AppLocalizations {
   /// **'AI가 추천 중...'**
   String get aiLoadingSuggestions;
 
+  /// No description provided for @aiConnectionTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'인터넷 연결이 필요해요'**
+  String get aiConnectionTitle;
+
   /// No description provided for @aiConnectionError.
   ///
   /// In ko, this message translates to:
-  /// **'연결할 수 없습니다. 네트워크를 확인해 주세요.'**
+  /// **'AI 기능은 인터넷에 연결된 상태에서만 사용할 수 있어요.\nWi-Fi 또는 데이터 연결을 확인한 뒤 다시 시도해 주세요.'**
   String get aiConnectionError;
 
   /// No description provided for @aiRetry.
@@ -812,11 +920,35 @@ abstract class AppLocalizations {
   /// **'어느 목록에 넣을까요?'**
   String get pickTargetList;
 
+  /// No description provided for @pickTargetKanji.
+  ///
+  /// In ko, this message translates to:
+  /// **'어느 한자장에 넣을까요?'**
+  String get pickTargetKanji;
+
+  /// No description provided for @pickTargetWord.
+  ///
+  /// In ko, this message translates to:
+  /// **'어느 단어장에 넣을까요?'**
+  String get pickTargetWord;
+
   /// No description provided for @addedToList.
   ///
   /// In ko, this message translates to:
   /// **'\'{name}\'에 추가했어요'**
   String addedToList(String name);
+
+  /// No description provided for @addedKindToList.
+  ///
+  /// In ko, this message translates to:
+  /// **'\'{name}\'에 {kind}를 추가했어요'**
+  String addedKindToList(String name, String kind);
+
+  /// No description provided for @snackbarGo.
+  ///
+  /// In ko, this message translates to:
+  /// **'이동'**
+  String get snackbarGo;
 
   /// No description provided for @aiFindAndAdd.
   ///
@@ -827,8 +959,14 @@ abstract class AppLocalizations {
   /// No description provided for @dictionaryEmptyQuery.
   ///
   /// In ko, this message translates to:
-  /// **'찾고 싶은 단어를 입력해 보세요'**
+  /// **'찾고 싶은 한자나 단어를 입력해 보세요'**
   String get dictionaryEmptyQuery;
+
+  /// No description provided for @dictionaryEmptyQueryKind.
+  ///
+  /// In ko, this message translates to:
+  /// **'찾고 싶은 {kind}를 입력해 보세요'**
+  String dictionaryEmptyQueryKind(String kind);
 }
 
 class _AppLocalizationsDelegate
