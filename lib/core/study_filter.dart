@@ -159,3 +159,32 @@ List<StudyList> composeListsForKind({
     ),
   ];
 }
+
+/// 같은 종류 목록 이름. 앞뒤 공백을 빼고 영문은 대소문자를 구분하지 않는다.
+bool isSameDeckName(String a, String b) {
+  return a.trim().toLowerCase() == b.trim().toLowerCase();
+}
+
+/// 한자장 또는 단어장에 이미 있는 이름. [excludeId]는 이름 수정 중인 목록이다.
+List<String> takenDeckNames({
+  required EntryKind kind,
+  required String userTitle,
+  required String favoritesTitle,
+  required List<StudyList> builtin,
+  required List<UserDeck> userDecks,
+  required String userListTitle,
+  String? excludeId,
+  String languageCode = 'ko',
+}) {
+  return [
+    for (final list in composeListsForKind(
+      kind: kind,
+      userTitle: userTitle,
+      favoritesTitle: favoritesTitle,
+      builtin: builtin,
+      userDecks: userDecks,
+      userListTitle: userListTitle,
+    ))
+      if (list.id != excludeId) list.titleFor(languageCode),
+  ];
+}
