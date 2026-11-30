@@ -1,0 +1,1 @@
+void updateWebThemeColor(String hex) {}
