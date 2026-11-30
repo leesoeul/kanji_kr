@@ -42,8 +42,8 @@ def _to_response(item: LlmItem, entry_type: EntryType) -> KanjiResponse:
     return KanjiResponse(
         literal=item.literal,
         koreanMeaning=item.koreanMeaning.strip(),
-        onYomi=item.onYomi if entry_type == EntryType.kanji else [],
-        kunYomi=item.kunYomi if entry_type == EntryType.kanji else [],
+        onYomi=item.onYomi[:3] if entry_type == EntryType.kanji else [],
+        kunYomi=item.kunYomi[:3] if entry_type == EntryType.kanji else [],
         examples=item.examples[:1],
         kind=entry_type.value,
         reading=item.reading if entry_type == EntryType.word else "",
