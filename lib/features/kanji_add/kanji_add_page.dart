@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_snackbar.dart';
 import '../../core/kana.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/providers.dart';
+import '../../core/study_filter.dart';
 import '../../core/services/ai_service.dart';
 import '../../core/services/dictionary_db_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/models/kanji.dart';
 import '../../shared/models/reading.dart';
 import '../../shared/models/study_list.dart';
@@ -52,6 +55,7 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
   bool _prefilled = false;
   bool _kindInited = false;
   EntryKind _kind = EntryKind.kanji;
+  int _formNonce = 0;
   Kanji? _original;
 
   bool get _isEditing => widget.kanjiId != null;
@@ -125,6 +129,18 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
     _kindInited = true;
   }
 
+  Widget? _aiButton(AppLocalizations l10n, TextEditingController controller) {
+    if (controller.text.trim().isEmpty) {
+      return null;
+    }
+    return IconButton(
+      tooltip: l10n.aiAutocomplete,
+      color: _isWord ? AppTheme.wordAccent : AppTheme.kanjiAccent,
+      onPressed: () => _openAiSuggestions(l10n, controller.text),
+      icon: const Icon(Icons.auto_awesome, size: 20),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -157,16 +173,22 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
 
     if (_isEditing && _original == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.editKanji)),
+        appBar: AppBar(
+          title: Text(_isWord ? l10n.editWord : l10n.editKanji),
+        ),
         body: const Center(child: Text('—')),
       );
     }
 
-    return Scaffold(
+    final point = _isWord ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    final pageBg = AppTheme.screenBackground(context);
+    final page = Scaffold(
+      backgroundColor: pageBg,
       appBar: AppBar(
+        backgroundColor: pageBg,
         title: Text(
           _isEditing
-              ? l10n.editKanji
+              ? (_isWord ? l10n.editWord : l10n.editKanji)
               : (_isWord ? l10n.addWord : l10n.addKanji),
         ),
         actions: [
@@ -189,44 +211,38 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          key: ValueKey(_formNonce),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           children: [
-            if (!_isEditing) ...[
-              SegmentedButton<EntryKind>(
-                segments: [
-                  ButtonSegment(
-                    value: EntryKind.kanji,
-                    label: Text(l10n.kindKanji),
-                  ),
-                  ButtonSegment(
-                    value: EntryKind.word,
-                    label: Text(l10n.kindWord),
-                  ),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (next) {
-                  setState(() => _kind = next.first);
+            if (!_isEditing &&
+                (widget.initialKind == null || widget.initialQuery != null)) ...[
+              _KindSwitch(
+                kind: _kind,
+                accent: point,
+                kanjiLabel: l10n.kindKanji,
+                wordLabel: l10n.kindWord,
+                onChanged: (next) {
+                  if (next == _kind) {
+                    return;
+                  }
+                  setState(() {
+                    _kind = next;
+                    _formNonce++;
+                  });
                 },
               ),
               const SizedBox(height: 16),
             ],
-            TextFormField(
+            _LabeledField(
+              key: ValueKey('literal-$_kind'),
+              label: _isWord ? l10n.surfaceLabel : l10n.literalLabel,
+              requiredMark: l10n.requiredFieldMark,
+              accent: point,
               controller: _literal,
-              decoration: InputDecoration(
-                labelText:
-                    '${_isWord ? l10n.surfaceLabel : l10n.literalLabel} ${l10n.requiredFieldMark}',
-                suffixIcon: _literal.text.trim().isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.auto_awesome),
-                        tooltip: l10n.aiAutocomplete,
-                        onPressed: () => _openAiSuggestions(l10n, _literal.text),
-                      )
-                    : null,
-              ),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                    fontSize: _isWord ? 40 : 56,
-                  ),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w600),
+              maxLength: 12,
+              suffix: _aiButton(l10n, _literal),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return l10n.requiredField;
@@ -234,20 +250,16 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
                 return null;
               },
             ),
-            const SizedBox(height: 16),
-            TextFormField(
+            const SizedBox(height: 12),
+            _LabeledField(
+              key: const ValueKey('meaning'),
+              label: l10n.koreanMeaning,
+              requiredMark: l10n.requiredFieldMark,
+              accent: point,
               controller: _meaning,
-              decoration: InputDecoration(
-                labelText: '${l10n.koreanMeaning} ${l10n.requiredFieldMark}',
-                hintText: l10n.meaningHint,
-                suffixIcon: _meaning.text.trim().isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.auto_awesome),
-                        tooltip: l10n.aiAutocomplete,
-                        onPressed: () => _openAiSuggestions(l10n, _meaning.text),
-                      )
-                    : null,
-              ),
+              hint: _isWord ? l10n.meaningHintWord : l10n.meaningHint,
+              maxLength: 18,
+              suffix: _aiButton(l10n, _meaning),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return l10n.requiredField;
@@ -257,19 +269,15 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
             ),
             if (_isWord) ...[
               const SizedBox(height: 12),
-              TextFormField(
+              _LabeledField(
+                key: const ValueKey('reading'),
+                label: l10n.readingLabel,
+                requiredMark: l10n.requiredFieldMark,
+                accent: point,
                 controller: _reading,
-                decoration: InputDecoration(
-                  labelText: '${l10n.readingLabel} ${l10n.requiredFieldMark}',
-                  hintText: l10n.readingHint,
-                  suffixIcon: _reading.text.trim().isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.auto_awesome),
-                          tooltip: l10n.aiAutocomplete,
-                          onPressed: () => _openAiSuggestions(l10n, _reading.text),
-                        )
-                      : null,
-                ),
+                hint: l10n.readingHint,
+                maxLength: 18,
+                suffix: _aiButton(l10n, _reading),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return l10n.requiredField;
@@ -279,40 +287,100 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
               ),
             ] else ...[
               const SizedBox(height: 12),
-              TextFormField(
+              _LabeledField(
+                key: const ValueKey('on'),
+                label: l10n.onYomi,
+                accent: point,
                 controller: _onYomi,
-                decoration: InputDecoration(
-                  labelText: l10n.onYomi,
-                  hintText: l10n.onYomiHint,
-                ),
+                hint: l10n.onYomiHint,
+                maxLength: 18,
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              _LabeledField(
+                key: const ValueKey('kun'),
+                label: l10n.kunYomi,
+                accent: point,
                 controller: _kunYomi,
-                decoration: InputDecoration(
-                  labelText: l10n.kunYomi,
-                  hintText: l10n.kunYomiHint,
-                ),
+                hint: l10n.kunYomiHint,
+                maxLength: 18,
               ),
             ],
             const SizedBox(height: 12),
-            TextFormField(
+            _LabeledField(
+              key: const ValueKey('example-jp'),
+              label: l10n.exampleJp,
+              accent: point,
               controller: _exampleJp,
-              decoration: InputDecoration(labelText: l10n.exampleJp),
+              maxLength: 28,
             ),
             const SizedBox(height: 12),
-            TextFormField(
+            _LabeledField(
+              key: const ValueKey('example-ko'),
+              label: l10n.exampleKo,
+              accent: point,
               controller: _exampleKo,
-              decoration: InputDecoration(labelText: l10n.exampleKo),
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _saving ? null : () => _save(l10n),
-              child: Text(l10n.save),
+              maxLength: 36,
             ),
           ],
         ),
       ),
+      bottomNavigationBar: ColoredBox(
+        color: pageBg,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            child: SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                onPressed: _saving ? null : () => _save(l10n),
+                style: FilledButton.styleFrom(
+                  backgroundColor: point,
+                  foregroundColor: Colors.white,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Text(l10n.save),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaces = isDark ? const Color(0xFF1E1E20) : Colors.white;
+    final line = isDark ? const Color(0xFF2E2E32) : null;
+    final scheme = Theme.of(context).colorScheme.copyWith(
+      primary: point,
+      secondary: point,
+      surfaceTint: Colors.transparent,
+      outline: line,
+      outlineVariant: line,
+      surfaceContainerLowest: isDark || _isWord ? surfaces : null,
+      surfaceContainerLow: isDark || _isWord ? surfaces : null,
+      surfaceContainer: isDark || _isWord ? surfaces : null,
+      surfaceContainerHigh: isDark || _isWord ? surfaces : null,
+      surfaceContainerHighest: isDark || _isWord ? surfaces : null,
+    );
+    return Theme(
+      data: Theme.of(context).copyWith(
+        hoverColor: isDark ? Colors.transparent : null,
+        cardColor: isDark || _isWord ? surfaces : null,
+        colorScheme: scheme,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: point,
+          selectionColor: point.withValues(alpha: 0.28),
+          selectionHandleColor: point,
+        ),
+      ),
+      child: page,
     );
   }
 
@@ -320,16 +388,18 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    // 새 카드는 검색 탭과 같은 바텀시트로 넣을 목록을 고른다.
+    // 목록 상세에서 열었으면 그 목록에 바로 넣는다. 그 외에는 바텀시트로 고른다.
     (String, String)? target;
     if (!_isEditing) {
-      target = await showListPickSheet(
-        context,
-        ref,
-        kind: _kind,
-        literal: _literal.text.trim(),
-        preferredId: widget.listId,
-      );
+      final presetId = widget.listId;
+      target = presetId != null && presetId.isNotEmpty
+          ? (presetId, _titleForList(presetId, l10n))
+          : await showListPickSheet(
+              context,
+              ref,
+              kind: _kind,
+              literal: _literal.text.trim(),
+            );
       if (target == null || !mounted) {
         return;
       }
@@ -393,41 +463,71 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
     final error = _isEditing
         ? await notifier.updateKanji(kanji)
         : await notifier.addUserKanji(kanji);
+    if (error == null && !_isEditing && target?.$1 == ListIds.favorites) {
+      await notifier.toggleFavorite(kanji.id);
+    }
     if (!mounted) {
       return;
     }
     setState(() => _saving = false);
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.alreadyExists)),
-      );
+      showAppSnackBar(context, message: l10n.alreadyExists);
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          target == null ? l10n.saved : l10n.addedToList(target.$2),
-        ),
-      ),
+    showAppSnackBar(
+      context,
+      message: target == null ? l10n.saved : l10n.addedToList(target.$2),
     );
     context.pop();
+  }
+
+  /// 목록 상세에서 넘어온 id의 표시 이름. 없으면 id를 그대로 쓴다.
+  String _titleForList(String id, AppLocalizations l10n) {
+    final catalog = ref.read(catalogControllerProvider).valueOrNull;
+    if (catalog == null) {
+      return id;
+    }
+    for (final deck in catalog.userDecks) {
+      if (deck.id == id) {
+        return deck.title;
+      }
+    }
+    final language = Localizations.localeOf(context).languageCode;
+    final lists = catalog.dropdownLists(
+      userTitle: defaultUserListTitle(l10n, _kind),
+      favoritesTitle: l10n.favorites,
+      kind: _kind,
+    );
+    return catalog.listById(id, dropdown: lists)?.titleFor(language) ?? id;
   }
 
   /// 폼의 모든 입력 사항을 초기화한다.
   Future<void> _resetForm(AppLocalizations l10n) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final accent = _isWord ? AppTheme.wordAccent : AppTheme.kanjiAccent;
         return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1E2025) : Colors.white,
+          surfaceTintColor: Colors.transparent,
           title: Text(l10n.resetForm),
           content: Text(l10n.resetFormConfirm),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF6B7280),
+              ),
               child: Text(l10n.cancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
               child: Text(l10n.resetForm),
             ),
           ],
@@ -501,31 +601,52 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
     final inputText = source.trim();
 
     if (inputText.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('입력된 텍스트가 없습니다')),
-      );
+      showAppSnackBar(context, message: '입력된 텍스트가 없습니다');
       return;
     }
 
     // 로딩 표시
+    final accent = AppTheme.tone(context, word: _isWord).accent;
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                Text(l10n.aiLoadingSuggestions),
-              ],
+      builder: (dialogContext) {
+        final base = Theme.of(dialogContext);
+        return Theme(
+          data: base.copyWith(
+            cardColor: Colors.white,
+            colorScheme: base.colorScheme.copyWith(
+              surfaceTint: Colors.transparent,
+              surfaceContainerLowest: Colors.white,
+              surfaceContainerLow: Colors.white,
+              surfaceContainer: Colors.white,
+              surfaceContainerHigh: Colors.white,
             ),
           ),
-        ),
-      ),
+          child: Center(
+            child: Material(
+              color: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: accent),
+                    const SizedBox(height: 16),
+                    Text(
+                      l10n.aiLoadingSuggestions,
+                      style: const TextStyle(color: AppTheme.ink),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
 
     List<Kanji> suggestions;
@@ -548,7 +669,7 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
       }
       final retry = await showDialog<bool>(
         context: context,
-        builder: (context) => _AiConnectionDialog(l10n: l10n),
+        builder: (context) => _AiConnectionDialog(l10n: l10n, word: _isWord),
       );
       if (retry == true && mounted) {
         await _openAiSuggestions(l10n, source);
@@ -569,9 +690,7 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
     Navigator.of(context).pop();
 
     if (suggestions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('추천된 한자가 없습니다')),
-      );
+      showAppSnackBar(context, message: '추천된 한자가 없습니다');
       return;
     }
 
@@ -586,6 +705,7 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
         suggestions: suggestions,
         onSelectSuggestion: (suggestion) => _fillFormWithSuggestion(suggestion),
         l10n: l10n,
+        word: _isWord,
       ),
     );
   }
@@ -623,7 +743,7 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
   void _fillFormWithSuggestion(Kanji suggestion) {
     setState(() {
       _literal.text = suggestion.literal;
-      _meaning.text = suggestion.koreanMeaning;
+      _meaning.text = _withoutPosLabel(suggestion.koreanMeaning);
 
       if (_isWord) {
         _reading.text = suggestion.reading;
@@ -643,42 +763,243 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
   }
 }
 
-/// 추천 요청이 네트워크에서 실패했을 때. 다시 시도하면 같은 입력으로 재요청한다.
-class _AiConnectionDialog extends StatelessWidget {
-  const _AiConnectionDialog({required this.l10n});
+/// 한자/단어 전환. 회색 트랙 위에 흰 탭만 떠 있다.
+class _KindSwitch extends StatelessWidget {
+  const _KindSwitch({
+    required this.kind,
+    required this.accent,
+    required this.kanjiLabel,
+    required this.wordLabel,
+    required this.onChanged,
+  });
 
-  final AppLocalizations l10n;
+  final EntryKind kind;
+  final Color accent;
+  final String kanjiLabel;
+  final String wordLabel;
+  final ValueChanged<EntryKind> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E2025) : const Color(0xFFE5E7EB),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          for (final entry in [EntryKind.kanji, EntryKind.word])
+            Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(entry),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: kind == entry
+                        ? (isDark
+                            ? (entry == EntryKind.word
+                                ? const Color(0xFF1A3830)
+                                : const Color(0xFF3A2229))
+                            : Colors.white)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: kind == entry && !isDark
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Text(
+                    entry == EntryKind.kanji ? kanjiLabel : wordLabel,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight:
+                          kind == entry ? FontWeight.w700 : FontWeight.w500,
+                      color: kind == entry
+                          ? (isDark
+                              ? (entry == EntryKind.word
+                                  ? const Color(0xFF4ADE80)
+                                  : const Color(0xFFF472B6))
+                              : accent)
+                          : (isDark
+                              ? const Color(0xFF9CA3AF)
+                              : const Color(0xFF6B7280)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 라벨 아래 흰 박스 입력칸.
+class _LabeledField extends StatelessWidget {
+  const _LabeledField({
+    super.key,
+    required this.label,
+    required this.accent,
+    required this.controller,
+    this.requiredMark,
+    this.hint,
+    this.maxLength,
+    this.suffix,
+    this.validator,
+    this.textAlign = TextAlign.start,
+    this.style,
+  });
+
+  final String label;
+  final Color accent;
+  final TextEditingController controller;
+  final String? requiredMark;
+  final String? hint;
+  final int? maxLength;
+  final Widget? suffix;
+  final String? Function(String?)? validator;
+  final TextAlign textAlign;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fill = isDark ? const Color(0xFF1E1E20) : Colors.white;
+    final idleBorder = isDark ? const Color(0xFF2E2E32) : AppTheme.hairline;
+    OutlineInputBorder box(Color color, [double width = 1]) {
+      return OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white70 : const Color(0xFF374151),
+            ),
+            children: [
+              if (requiredMark != null)
+                TextSpan(
+                  text: ' $requiredMark',
+                  style: TextStyle(color: accent),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: controller,
+          cursorColor: accent,
+          textAlign: textAlign,
+          style: (style ?? const TextStyle()).copyWith(
+            color: isDark ? const Color(0xFFF3F4F6) : style?.color,
+          ),
+          maxLength: maxLength,
+          validator: validator,
+          decoration: InputDecoration(
+            hintText: hint,
+            counterText: '',
+            filled: true,
+            fillColor: fill,
+            hoverColor: Colors.transparent,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
+            suffixIcon: suffix,
+            border: box(idleBorder),
+            enabledBorder: box(idleBorder),
+            focusedBorder: box(accent, 1.5),
+            errorBorder: box(const Color(0xFFE11D48)),
+            focusedErrorBorder: box(const Color(0xFFE11D48), 1.5),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 추천 요청이 네트워크에서 실패했을 때. 다시 시도하면 같은 입력으로 재요청한다.
+class _AiConnectionDialog extends StatelessWidget {
+  const _AiConnectionDialog({required this.l10n, required this.word});
+
+  final AppLocalizations l10n;
+  final bool word;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
     return Dialog(
+      backgroundColor: isDark ? const Color(0xFF1E2025) : Colors.white,
+      surfaceTintColor: Colors.transparent,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.wifi_off, color: Color(0xFFE85A7B), size: 36),
+            const Icon(
+              Icons.wifi_off_rounded,
+              color: Color(0xFF9CA3AF),
+              size: 40,
+            ),
             const SizedBox(height: 16),
+            Text(
+              l10n.aiConnectionTitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: isDark ? const Color(0xFFF3F4F6) : AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
               l10n.aiConnectionError,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: Color(0xFF6B7280),
+              ),
             ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
+              height: 44,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFE85A7B),
+                  backgroundColor: accent,
                   foregroundColor: Colors.white,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 child: Text(
                   l10n.aiRetry,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -695,11 +1016,13 @@ class _AiSuggestionsDialog extends StatefulWidget {
     required this.suggestions,
     required this.onSelectSuggestion,
     required this.l10n,
+    required this.word,
   });
 
   final List<Kanji> suggestions;
   final Function(Kanji) onSelectSuggestion;
   final AppLocalizations l10n;
+  final bool word;
 
   @override
   State<_AiSuggestionsDialog> createState() => _AiSuggestionsDialogState();
@@ -723,7 +1046,10 @@ class _AiSuggestionsDialogState extends State<_AiSuggestionsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final accent = widget.word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    final ink = AppTheme.inkColor(context);
     return Dialog(
+      backgroundColor: AppTheme.screenBackground(context),
       child: Container(
         constraints: const BoxConstraints(maxHeight: 600),
         child: Column(
@@ -734,19 +1060,19 @@ class _AiSuggestionsDialogState extends State<_AiSuggestionsDialog> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome, color: Color(0xFFE85A7B)),
+                  Icon(Icons.auto_awesome, color: accent),
                   const SizedBox(width: 8),
                   Text(
                     widget.l10n.aiSuggestions,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: const Color(0xFFE85A7B),
+                          color: accent,
                           fontWeight: FontWeight.w700,
                         ),
                   ),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close, color: ink),
                   ),
                 ],
               ),
@@ -798,8 +1124,8 @@ class _AiSuggestionsDialogState extends State<_AiSuggestionsDialog> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: _currentIndex == index
-                              ? const Color(0xFFE85A7B)
-                              : const Color(0xFFE85A7B).withValues(alpha: 0.3),
+                              ? accent
+                              : const Color(0xFFD1D5DB),
                         ),
                       ),
                     ),
@@ -818,7 +1144,9 @@ class _AiSuggestionsDialogState extends State<_AiSuggestionsDialog> {
                         .onSelectSuggestion(widget.suggestions[_currentIndex]);
                   },
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFE85A7B),
+                    backgroundColor: accent,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
                   child: Text(
@@ -850,43 +1178,45 @@ class _SuggestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          // 한자/단어 카드
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  : const Color(0xFFFFF8F0),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE8D5C4), width: 2),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: isDark ? AppTheme.cardColor(context) : const Color(0xFFF4F5F7),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: AppTheme.cardLine(context),
             ),
-            child: Container(
-              height: 180,
-              width: double.infinity,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  kanji.literal,
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        color: const Color(0xFF5C3A45),
-                        fontWeight: FontWeight.w500,
-                        fontSize: kanji.isWord ? 56 : 72,
-                      ),
-                ),
+          ),
+          child: Container(
+            height: 135,
+            width: double.infinity,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                kanji.literal,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                      color: AppTheme.inkColor(context),
+                      fontWeight: FontWeight.w500,
+                      fontSize: kanji.isWord ? 56 : 72,
+                    ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
-          // 정보 카드
-          Container(
+        ),
+        const SizedBox(height: 12),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.surfaceContainerHighest
+                  : Colors.white,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -895,7 +1225,7 @@ class _SuggestionCard extends StatelessWidget {
                 // 뜻
                 _InfoRow(
                   label: l10n.koreanMeaning,
-                  value: kanji.koreanMeaning,
+                  value: _withoutPosLabel(kanji.koreanMeaning),
                   highlight: true,
                 ),
                 const SizedBox(height: 8),
@@ -908,12 +1238,12 @@ class _SuggestionCard extends StatelessWidget {
                 else ...[
                   _InfoRow(
                     label: l10n.onYomi,
-                    value: kanji.onYomi.map((r) => r.kana).join('、'),
+                    value: kanji.onYomi.take(3).map((r) => r.kana).join('、'),
                   ),
                   const SizedBox(height: 8),
                   _InfoRow(
                     label: l10n.kunYomi,
-                    value: kanji.kunYomi.map((r) => r.kana).join('、'),
+                    value: kanji.kunYomi.take(3).map((r) => r.kana).join('、'),
                   ),
                 ],
                 // 예문
@@ -946,11 +1276,22 @@ class _SuggestionCard extends StatelessWidget {
                 ],
               ],
             ),
+            ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
+
+/// 뜻에 붙은 품사 표기만 뺀다. `명사:`는 맨 앞, `(명사)`는 어디 있든.
+String _withoutPosLabel(String value) {
+  const pos = r'명사|동사|형용사|형용동사|부사|감탄사|대명사|수사|관형사|연체사|'
+      r'접속사|조사|조동사|접두사|접미사|조수사';
+  final stripped = value
+      .replaceFirst(RegExp('^\\s*(?:$pos)\\s*[:：]\\s*'), '')
+      .replaceAll(RegExp('[(（]\\s*(?:$pos)\\s*[)）]'), '');
+  return stripped.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
 }
 
 /// 정보 행 (레이블: 값)
@@ -987,7 +1328,7 @@ class _InfoRow extends StatelessWidget {
             style: TextStyle(
               fontSize: highlight ? 18 : 15,
               fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
-              color: highlight ? const Color(0xFFE85A7B) : null,
+              color: highlight ? AppTheme.inkColor(context) : null,
             ),
           ),
         ),
