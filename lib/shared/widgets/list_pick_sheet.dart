@@ -22,6 +22,7 @@ Future<(String, String)?> showListPickSheet(
   required EntryKind kind,
   required String literal,
   String? preferredId,
+  bool? accentWord,
 }) async {
   final catalog = ref.read(catalogControllerProvider).valueOrNull;
   if (catalog == null) {
@@ -42,16 +43,34 @@ Future<(String, String)?> showListPickSheet(
     targets.insert(0, targets.removeAt(preferred));
   }
 
+  final paintWord = accentWord ?? kind == EntryKind.word;
+  final wordItem = kind == EntryKind.word;
   final picked = await _showSheet(
     context,
     literal: literal,
-    title: l10n.pickTargetList,
+    title: wordItem ? l10n.pickTargetWord : l10n.pickTargetKanji,
+    createLabel: wordItem ? l10n.newDeckWord : l10n.newDeckKanji,
     targets: targets,
+    word: paintWord,
   );
   if (picked != _createTarget || !context.mounted) {
     return picked;
   }
-  final name = await askListName(context, title: l10n.newList);
+  final name = await askListName(
+    context,
+    title: wordItem ? l10n.newDeckWord : l10n.newDeckKanji,
+    word: paintWord,
+    takenNames: takenDeckNames(
+      kind: kind,
+      userTitle: defaultUserListTitle(l10n, kind),
+      favoritesTitle: l10n.favorites,
+      builtin: catalog.builtinLists,
+      userDecks: catalog.userDecks,
+      userListTitle: catalog.userListTitle,
+    ),
+    duplicateMessage:
+        wordItem ? l10n.duplicateDeckWord : l10n.duplicateDeckKanji,
+  );
   if (name == null) {
     return null;
   }
@@ -65,7 +84,9 @@ Future<(String, String)?> _showSheet(
   BuildContext context, {
   required String literal,
   required String title,
+  required String createLabel,
   required List<(String, String)> targets,
+  required bool word,
 }) {
   return showModalBottomSheet<(String, String)>(
     context: context,
@@ -81,7 +102,9 @@ Future<(String, String)?> _showSheet(
     builder: (sheetContext) => _ListPickSheet(
       literal: literal,
       title: title,
+      createLabel: createLabel,
       targets: targets,
+      word: word,
     ),
   );
 }
@@ -90,16 +113,22 @@ class _ListPickSheet extends StatelessWidget {
   const _ListPickSheet({
     required this.literal,
     required this.title,
+    required this.createLabel,
     required this.targets,
+    required this.word,
   });
 
   final String literal;
   final String title;
+  final String createLabel;
   final List<(String, String)> targets;
+  final bool word;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final accent = word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final folderFill = isDark ? AppTheme.cardColor(context) : AppTheme.pageBg;
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -129,8 +158,8 @@ class _ListPickSheet extends StatelessWidget {
                   final target = targets[index];
                   return FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.progressPill,
-                      foregroundColor: AppTheme.meaningPink,
+                      backgroundColor: folderFill,
+                      foregroundColor: accent,
                       minimumSize: const Size.fromHeight(50),
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -152,8 +181,8 @@ class _ListPickSheet extends StatelessWidget {
             if (targets.isNotEmpty) const SizedBox(height: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.meaningPink,
-                side: const BorderSide(color: AppTheme.cardBorder, width: 1.5),
+                foregroundColor: accent,
+                side: BorderSide(color: accent, width: 1.5),
                 minimumSize: const Size.fromHeight(50),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -165,7 +194,7 @@ class _ListPickSheet extends StatelessWidget {
               ),
               onPressed: () => Navigator.pop(context, _createTarget),
               icon: const Icon(Icons.add),
-              label: Text(l10n.newList),
+              label: Text(createLabel),
             ),
           ],
         ),

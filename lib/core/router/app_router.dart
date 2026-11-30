@@ -11,6 +11,7 @@ import '../../features/study/study_page.dart';
 import '../../shared/models/study_list.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../providers.dart';
+import '../theme/app_theme.dart';
 
 /// 하단 4탭은 [StatefulShellRoute]로 상태를 유지하고,
 /// 추가/수정/설정·특정 카드는 탭 위에 올린다 (셸 밖 라우트).
@@ -71,7 +72,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/deck/:listId',
         builder: (context, state) {
-          return KanjiListPage(listId: state.pathParameters['listId']!);
+          final rawKind = state.uri.queryParameters['kind'];
+          return KanjiListPage(
+            listId: state.pathParameters['listId']!,
+            kind: rawKind == null || rawKind.isEmpty
+                ? null
+                : EntryKind.fromName(rawKind),
+          );
         },
       ),
       GoRoute(
@@ -134,40 +141,79 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final study = ref.watch(studySessionProvider);
-    final index = navigationShell.currentIndex;
     // 종류를 아직 안 골랐으면 어느 탭이든 하단 바를 숨긴다.
     final hideNav = !study.hasKind;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppTheme.modeColors(
+      context,
+      word: study.kind == EntryKind.word,
+    );
+    final quiet = isDark ? Colors.white70 : AppTheme.chevron;
 
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: hideNav
           ? null
-          : NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: navigationShell.goBranch,
-              destinations: [
-                NavigationDestination(
-                  icon: const Icon(Icons.style_outlined),
-                  selectedIcon: const Icon(Icons.style),
-                  label: l10n.homeTitle,
+          : Theme(
+              data: Theme.of(context).copyWith(
+                navigationBarTheme: NavigationBarThemeData(
+                  backgroundColor: isDark ? AppTheme.darkCard : AppTheme.pageBg,
+                  indicatorColor: colors.soft,
+                  iconTheme: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return IconThemeData(
+                      color: selected ? colors.accent : quiet,
+                    );
+                  }),
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? colors.accent : quiet,
+                    );
+                  }),
                 ),
-                NavigationDestination(
-                  icon: const Icon(Icons.menu_book_outlined),
-                  selectedIcon: const Icon(Icons.menu_book),
-                  label: l10n.kanjiList,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.quiz_outlined),
-                  selectedIcon: const Icon(Icons.quiz),
-                  label: l10n.quizTitle,
-                ),
-                NavigationDestination(
-                  icon: const Icon(Icons.search),
-                  selectedIcon: const Icon(Icons.manage_search),
-                  label: l10n.searchTab,
-                ),
-              ],
+              ),
+              child: _tabBar(
+                l10n: l10n,
+                study: study,
+                navigationShell: navigationShell,
+              ),
             ),
     );
   }
+}
+
+NavigationBar _tabBar({
+  required AppLocalizations l10n,
+  required StudySession study,
+  required StatefulNavigationShell navigationShell,
+}) {
+  return NavigationBar(
+    selectedIndex: navigationShell.currentIndex,
+    onDestinationSelected: navigationShell.goBranch,
+    destinations: [
+      NavigationDestination(
+        icon: const Icon(Icons.style_outlined),
+        selectedIcon: const Icon(Icons.style),
+        label: l10n.homeTitle,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.menu_book_outlined),
+        selectedIcon: const Icon(Icons.menu_book),
+        label: study.kind == EntryKind.word ? l10n.deckWord : l10n.deckKanji,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.quiz_outlined),
+        selectedIcon: const Icon(Icons.quiz),
+        label: l10n.quizTitle,
+      ),
+      NavigationDestination(
+        icon: const Icon(Icons.search),
+        selectedIcon: const Icon(Icons.manage_search),
+        label: l10n.searchTab,
+      ),
+    ],
+  );
 }

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/providers.dart';
 import '../../core/study_filter.dart';
+import '../../core/theme/app_theme.dart';
 import '../../features/study/home_pickers.dart';
 import '../../shared/models/kanji.dart';
 import '../../shared/models/study_list.dart';
@@ -15,10 +16,13 @@ import '../../shared/models/study_list.dart';
 /// 뒤로가기는 목록 고르기로 돌아간다. 타일을 누르면 `/kanji/:id`.
 /// FAB는 `/add`.
 class KanjiListPage extends ConsumerWidget {
-  const KanjiListPage({super.key, this.listId});
+  const KanjiListPage({super.key, this.listId, this.kind});
 
   /// `/deck/:listId`. 없으면 탭의 목록 고르기 화면이다.
   final String? listId;
+
+  /// 검색에서 열 때 넘기는 목록 종류. 없으면 전역 학습 모드를 쓴다.
+  final EntryKind? kind;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,48 +40,69 @@ class KanjiListPage extends ConsumerWidget {
       data: (catalog) {
         if (listId == null) {
           return Scaffold(
+            backgroundColor: AppTheme.screenBackground(context),
             body: HomeBrowseBody(
               catalog: catalog,
               session: session,
               isDark: ref.watch(studyPrefsProvider).isDark,
               openAs: ListOpenTarget.deck,
-              titleOverride: l10n.kanjiList,
+              titleOverride: session.kind == EntryKind.word
+                  ? l10n.deckWord
+                  : l10n.deckKanji,
             ),
             // 한자/단어를 고르는 첫 화면에서는 숨긴다. 목록 단계부터 보인다.
+            floatingActionButtonAnimator:
+                FloatingActionButtonAnimator.noAnimation,
             floatingActionButton: session.kind == null
                 ? null
-                : FloatingActionButton.extended(
-                    onPressed: () => context.push('/add'),
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.addWord),
+                : _AddEntryButton(
+                    label: session.kind == EntryKind.word
+                        ? l10n.addWord
+                        : l10n.addKanji,
+                    word: session.kind == EntryKind.word,
+                    onPressed: () => context.push(
+                      '/add?kind=${session.kind!.jsonName}',
+                    ),
                   ),
           );
         }
+        final deckKind = kind ?? session.kind;
         final lists = catalog.dropdownLists(
-          userTitle: defaultUserListTitle(l10n, session.kind),
+          userTitle: defaultUserListTitle(l10n, deckKind),
           favoritesTitle: l10n.favorites,
-          kind: session.kind,
+          kind: deckKind,
         );
         final resolvedId = resolveListId(listId!, lists);
         final currentList = catalog.listById(resolvedId, dropdown: lists);
         final language = Localizations.localeOf(context).languageCode;
         final listTitle = currentList?.titleFor(language) ?? l10n.kanjiList;
-        final items = catalog.itemsFor(resolvedId, kind: session.kind);
+        final items = catalog.itemsFor(resolvedId, kind: deckKind);
 
         return Scaffold(
+            backgroundColor: AppTheme.screenBackground(context),
             appBar: AppBar(
+              backgroundColor: AppTheme.screenBackground(context),
               title: Text(listTitle),
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () => context.push(
-                '/add?list=${Uri.encodeComponent(resolvedId)}',
-              ),
-              icon: const Icon(Icons.add),
-              label: Text(l10n.addWord),
-            ),
+            floatingActionButtonAnimator:
+                FloatingActionButtonAnimator.noAnimation,
+            floatingActionButton: canEditList(resolvedId)
+                ? _AddEntryButton(
+                    label: deckKind == EntryKind.word
+                        ? l10n.addWord
+                        : l10n.addKanji,
+                    word: deckKind == EntryKind.word,
+                    onPressed: () {
+                      final addKind = deckKind ?? EntryKind.kanji;
+                      context.push(
+                        '/add?list=${Uri.encodeComponent(resolvedId)}&kind=${addKind.jsonName}',
+                      );
+                    },
+                  )
+                : null,
             body: _DeckListBody(
               listId: resolvedId,
-              kind: session.kind,
+              kind: deckKind,
               items: items,
               isFavorite: catalog.isFavorite,
               onToggleFavorite: (id) => ref
@@ -132,11 +157,31 @@ class _DeckListBodyState extends State<_DeckListBody> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: TextField(
             controller: _query,
+            style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFFF3F4F6)
+                  : AppTheme.ink,
+            ),
+            cursorColor: widget.kind == EntryKind.word
+                ? AppTheme.wordAccent
+                : AppTheme.kanjiAccent,
             decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search, color: AppTheme.chevron),
               hintText: l10n.searchHint,
-              border: const OutlineInputBorder(),
               isDense: true,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppTheme.hairline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(
+                  color: widget.kind == EntryKind.word
+                      ? AppTheme.wordAccent
+                      : AppTheme.kanjiAccent,
+                  width: 1.5,
+                ),
+              ),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -174,7 +219,7 @@ class _DeckListBodyState extends State<_DeckListBody> {
                       onEdit: () => context.push('/edit/${kanji.id}'),
                       onToggleFavorite: () =>
                           widget.onToggleFavorite(kanji.id),
-                      editTooltip: l10n.editKanji,
+                      editTooltip: kanji.isWord ? l10n.editWord : l10n.editKanji,
                     );
                   },
                 ),
@@ -271,6 +316,68 @@ class _DeckRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 목록 탭의 추가 버튼. 그림자는 얕고, 형태는 낮은 알약이다.
+class _AddEntryButton extends StatelessWidget {
+  const _AddEntryButton({
+    required this.label,
+    required this.word,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool word;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: color,
+        shape: const StadiumBorder(),
+        shadows: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: color,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.add, size: 18, color: Colors.white),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

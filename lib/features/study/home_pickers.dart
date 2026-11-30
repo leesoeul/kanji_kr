@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_snackbar.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/providers.dart';
 import '../../core/study_filter.dart';
@@ -62,21 +63,70 @@ class _KindStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _KindCard(
-            title: l10n.kindKanji,
-            icon: Icons.font_download_outlined,
-            onTap: () => _selectKind(ref, EntryKind.kanji),
+          Row(
+            children: [
+              Image.asset(
+                'assets/icon/brand_mark.png',
+                height: 18,
+                filterQuality: FilterQuality.medium,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.appTitle,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          _KindCard(
-            title: l10n.kindWord,
-            icon: Icons.menu_book_outlined,
-            onTap: () => _selectKind(ref, EntryKind.word),
+          const SizedBox(height: 6),
+          Text(
+            l10n.homeHeadline,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: isDark ? const Color(0xFFF3F4F6) : AppTheme.ink,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.homeLead,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: isDark
+                  ? const Color(0xFF9CA3AF)
+                  : const Color(0xFF6B7280),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _KindCard(
+                    title: l10n.kindKanji,
+                    subtitle: l10n.kindKanjiBlurb,
+                    onTap: () => _selectKind(ref, EntryKind.kanji),
+                  ),
+                  const SizedBox(height: 12),
+                  _KindCard(
+                    title: l10n.kindWord,
+                    subtitle: l10n.kindWordBlurb,
+                    word: true,
+                    onTap: () => _selectKind(ref, EntryKind.word),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -109,10 +159,11 @@ class _ListStep extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final language = Localizations.localeOf(context).languageCode;
+    final kindLabel = kind == EntryKind.word ? l10n.kindWord : l10n.kindKanji;
     final subtitle = switch (openAs) {
-      ListOpenTarget.study => l10n.pickPracticeList,
-      ListOpenTarget.deck => l10n.pickManageList,
-      ListOpenTarget.quiz => l10n.pickListTitle,
+      ListOpenTarget.study => l10n.pickPracticeList(kindLabel),
+      ListOpenTarget.deck => l10n.pickManageList(kindLabel),
+      ListOpenTarget.quiz => l10n.pickListTitle(kindLabel),
     };
     final practice = openAs == ListOpenTarget.study;
     final lists = catalog.dropdownLists(
@@ -127,9 +178,11 @@ class _ListStep extends ConsumerWidget {
           title: titleOverride ??
               (kind == EntryKind.word ? l10n.kindWord : l10n.kindKanji),
           isDark: isDark,
-          onBack: () {
-            // 목록·퀴즈에서 뒤로가면 홈과 같이 종류 고르기로. 하단 바는 숨긴다.
-            ref.read(studySessionProvider.notifier).clearKind();
+          onBack: () async {
+            await ref.read(studySessionProvider.notifier).clearKind();
+            if (context.mounted) {
+              context.go('/');
+            }
           },
         ),
         Padding(
@@ -155,7 +208,7 @@ class _ListStep extends ConsumerWidget {
                 TextButton.icon(
                     onPressed: () => _createList(context, ref),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.meaningPink,
+                      foregroundColor: AppTheme.inkColor(context),
                       padding: EdgeInsets.zero,
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -163,7 +216,9 @@ class _ListStep extends ConsumerWidget {
                     ),
                     icon: const Icon(Icons.add, size: 16),
                     label: Text(
-                      l10n.addList,
+                      kind == EntryKind.word
+                          ? l10n.addDeckWord
+                          : l10n.addDeckKanji,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -191,11 +246,10 @@ class _ListStep extends ConsumerWidget {
               return _ListCard(
                 title: list.titleFor(language),
                 count: count,
+                word: kind == EntryKind.word,
                 onTap: () {
                   if (practice && count == 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.emptyPracticeList)),
-                    );
+                    showAppSnackBar(context, message: l10n.emptyPracticeList);
                     return;
                   }
                   final id = Uri.encodeComponent(list.id);
@@ -209,7 +263,9 @@ class _ListStep extends ConsumerWidget {
                 onRename: editable
                     ? () => _renameList(context, ref, list)
                     : null,
-                onDelete: editable ? () => _deleteList(context, ref, list) : null,
+                onDelete: editable
+                    ? () => _deleteList(context, ref, list, kind == EntryKind.word)
+                    : null,
               );
             },
           ),
@@ -240,7 +296,7 @@ class _BrowseHeader extends ConsumerWidget {
           if (onBack != null)
             IconButton(
               onPressed: onBack,
-              icon: const Icon(Icons.arrow_back),
+              icon: Icon(Icons.home_outlined, color: AppTheme.inkColor(context)),
             )
           else
             const SizedBox(width: 8),
@@ -249,17 +305,17 @@ class _BrowseHeader extends ConsumerWidget {
               title,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: const Color(0xFFE85A7B),
+                    color: AppTheme.inkColor(context),
                     fontWeight: FontWeight.w700,
                   ),
             ),
           ),
-          const KanjiSearchButton(),
+          KanjiSearchButton(color: AppTheme.inkColor(context)),
           IconButton(
             onPressed: () => ref.read(studyPrefsProvider.notifier).toggleDark(),
             icon: Icon(
               isDark ? Icons.dark_mode_outlined : Icons.wb_sunny_outlined,
-              color: AppTheme.sakura,
+              color: AppTheme.inkColor(context),
             ),
           ),
         ],
@@ -271,40 +327,111 @@ class _BrowseHeader extends ConsumerWidget {
 class _KindCard extends StatelessWidget {
   const _KindCard({
     required this.title,
-    required this.icon,
+    required this.subtitle,
     required this.onTap,
+    this.word = false,
   });
 
   final String title;
-  final IconData icon;
+  final String subtitle;
   final VoidCallback onTap;
+  final bool word;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.cardColor(context),
-      borderRadius: BorderRadius.circular(28),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(28),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 36),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: AppTheme.cardBorder, width: 2),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 40, color: AppTheme.meaningPink),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: const Color(0xFF5C3A45),
-                    ),
-              ),
-            ],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const radius = BorderRadius.all(Radius.circular(20));
+    final border = isDark
+        ? const Color(0xFF2E323B)
+        : (word ? const Color(0xFFB7DFD3) : const Color(0xFFF3C6D3));
+    final badge = isDark
+        ? (word ? const Color(0xFF1A3830) : const Color(0xFF3A2229))
+        : (word ? AppTheme.wordSoft : AppTheme.kanjiSoft);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                ),
+              ],
+      ),
+      child: Material(
+        color: isDark ? const Color(0xFF1E2025) : Colors.white,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            height: 100,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: badge,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: word
+                      ? const Icon(
+                          Icons.menu_book_outlined,
+                          color: AppTheme.wordAccent,
+                          size: 24,
+                        )
+                      : const Text(
+                          '漢',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.kanjiAccent,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? const Color(0xFFF3F4F6)
+                              : AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF6B7280),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF9CA3AF),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -316,6 +443,7 @@ class _ListCard extends StatelessWidget {
   const _ListCard({
     required this.title,
     required this.count,
+    required this.word,
     required this.onTap,
     this.onRename,
     this.onDelete,
@@ -323,6 +451,7 @@ class _ListCard extends StatelessWidget {
 
   final String title;
   final int count;
+  final bool word;
   final VoidCallback onTap;
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
@@ -330,8 +459,10 @@ class _ListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = AppTheme.modeColors(context, word: word);
     return Material(
-      color: AppTheme.cardColor(context),
+      color: isDark ? AppTheme.cardColor(context) : Colors.white,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -340,20 +471,25 @@ class _ListCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.cardBorder, width: 2),
+            border: Border.all(
+              color: AppTheme.cardLine(context),
+              width: 1,
+            ),
           ),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               Text(
                 l10n.reviewCount(count),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppTheme.meaningPink,
+                      color: colors.accent,
                       fontWeight: FontWeight.w600,
                     ),
               ),
@@ -376,10 +512,10 @@ class _ListCard extends StatelessWidget {
                           onRename: onRename!,
                           onDelete: onDelete!,
                         ),
-                        icon: const Icon(Icons.more_horiz, color: AppTheme.sakura),
+                        icon: const Icon(Icons.more_horiz, color: AppTheme.chevron),
                       )
                     : const Center(
-                        child: Icon(Icons.chevron_right, color: AppTheme.sakura),
+                        child: Icon(Icons.chevron_right, color: AppTheme.chevron),
                       ),
               ),
             ],
@@ -390,13 +526,42 @@ class _ListCard extends StatelessWidget {
   }
 }
 
+List<String> _takenNames(
+  WidgetRef ref,
+  AppLocalizations l10n,
+  EntryKind kind, {
+  String? excludeId,
+}) {
+  final catalog = ref.read(catalogControllerProvider).valueOrNull;
+  if (catalog == null) {
+    return const [];
+  }
+  return takenDeckNames(
+    kind: kind,
+    userTitle: defaultUserListTitle(l10n, kind),
+    favoritesTitle: l10n.favorites,
+    builtin: catalog.builtinLists,
+    userDecks: catalog.userDecks,
+    userListTitle: catalog.userListTitle,
+    excludeId: excludeId,
+  );
+}
+
 Future<void> _createList(BuildContext context, WidgetRef ref) async {
   final l10n = AppLocalizations.of(context);
   final kind = ref.read(studySessionProvider).kind;
   if (kind == null) {
     return;
   }
-  final name = await askListName(context, title: l10n.newList);
+  final name = await askListName(
+    context,
+    title: kind == EntryKind.word ? l10n.newDeckWord : l10n.newDeckKanji,
+    word: kind == EntryKind.word,
+    takenNames: _takenNames(ref, l10n, kind),
+    duplicateMessage: kind == EntryKind.word
+        ? l10n.duplicateDeckWord
+        : l10n.duplicateDeckKanji,
+  );
   if (name == null) {
     return;
   }
@@ -409,10 +574,14 @@ Future<void> _renameList(
   StudyList list,
 ) async {
   final l10n = AppLocalizations.of(context);
+  final word = list.kind == EntryKind.word;
   final name = await askListName(
     context,
     title: l10n.renameList,
+    word: word,
     initial: list.titleFor(Localizations.localeOf(context).languageCode),
+    takenNames: _takenNames(ref, l10n, list.kind, excludeId: list.id),
+    duplicateMessage: word ? l10n.duplicateDeckWord : l10n.duplicateDeckKanji,
   );
   if (name == null) {
     return;
@@ -428,68 +597,97 @@ Future<void> _showListActions(
 }) {
   final l10n = AppLocalizations.of(context);
   final isDark = Theme.of(context).brightness == Brightness.dark;
+  final ink = isDark ? Colors.white : const Color(0xFF1F2937);
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
-    showDragHandle: true,
-    backgroundColor: isDark
-        ? Theme.of(context).colorScheme.surfaceContainerHigh
-        : Colors.white,
+    showDragHandle: false,
+    backgroundColor: isDark ? const Color(0xFF1E2025) : Colors.white,
+    elevation: 0,
+    clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetContext) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          padding: const EdgeInsets.only(bottom: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(sheetContext).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: isDark
-                      ? AppTheme.sakura.withValues(alpha: 0.22)
-                      : AppTheme.progressPill,
-                  foregroundColor:
-                      isDark ? AppTheme.sakura : AppTheme.meaningPink,
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+              const SizedBox(height: 10),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD1D5DB),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  onRename();
-                },
-                icon: const Icon(Icons.edit_outlined),
-                label: Text(l10n.renameList),
               ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.meaningPink,
-                  minimumSize: const Size.fromHeight(48),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(sheetContext),
+                      borderRadius: BorderRadius.circular(12),
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.close,
+                          size: 20,
+                          color: Color(0xFF9CA3AF),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  onDelete();
-                },
-                icon: const Icon(Icons.delete_outline),
-                label: Text(l10n.deleteList),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  children: [
+                    _ListActionCard(
+                      icon: Icons.edit_outlined,
+                      label: l10n.renameList,
+                      color: ink,
+                      background: isDark
+                          ? const Color(0xFF2A2D33)
+                          : const Color(0xFFF4F5F7),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        onRename();
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _ListActionCard(
+                      icon: Icons.delete_outline,
+                      label: l10n.deleteList,
+                      color: const Color(0xFFDC2626),
+                      background: isDark
+                          ? const Color(0xFF3A2224)
+                          : const Color(0xFFFEF2F2),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        onDelete();
+                      },
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -499,10 +697,59 @@ Future<void> _showListActions(
   );
 }
 
+class _ListActionCard extends StatelessWidget {
+  const _ListActionCard({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.background,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color background;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          height: 50,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: color),
+                const SizedBox(width: 14),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 Future<void> _deleteList(
   BuildContext context,
   WidgetRef ref,
   StudyList list,
+  bool word,
 ) async {
   final controller = ref.read(catalogControllerProvider.notifier);
   final confirmed = await showDialog<bool>(
@@ -510,6 +757,7 @@ Future<void> _deleteList(
     builder: (context) => _DeleteListDialog(
       name: list.titleFor(Localizations.localeOf(context).languageCode),
       count: controller.userCardCount(list.id),
+      word: word,
     ),
   );
   if (confirmed != true) {
@@ -537,53 +785,84 @@ class _ShrinkText extends StatelessWidget {
 
 /// 목록과 안의 단어를 함께 지울지 묻는다. 삭제면 true.
 class _DeleteListDialog extends StatelessWidget {
-  const _DeleteListDialog({required this.name, required this.count});
+  const _DeleteListDialog({
+    required this.name,
+    required this.count,
+    required this.word,
+  });
 
   final String name;
   final int count;
+  final bool word;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final quiet = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45);
-    return AlertDialog(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = word ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    final titleStyle = Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+          color: isDark ? Colors.white : AppTheme.ink,
+        );
+    return Dialog(
+      backgroundColor: isDark ? const Color(0xFF1E2025) : Colors.white,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: _ShrinkText(
-        l10n.deleteListTitle(name),
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (count > 0) ...[
-            _ShrinkText(
-              l10n.deleteListBody(count),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ShrinkText(l10n.deleteListTitle(name), style: titleStyle),
+            if (count > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.deleteListBody(
+                  word ? l10n.kindWord : l10n.kindKanji,
+                  count,
+                ),
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
-          ] else
-            const SizedBox(height: 4),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.meaningPink,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l10n.delete),
               ),
             ),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.delete),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: quiet),
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel),
-          ),
-        ],
+            const SizedBox(height: 8),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF6B7280),
+                padding: EdgeInsets.zero,
+                minimumSize: const Size.fromHeight(36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.cancel),
+            ),
+          ],
+        ),
       ),
     );
   }
