@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/app_snackbar.dart';
 import '../../core/kana.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/providers.dart';
@@ -8,6 +10,7 @@ import '../../core/study_filter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/study/home_pickers.dart';
 import '../../shared/models/kanji.dart';
+import '../../shared/models/study_list.dart';
 import 'quiz_builder.dart';
 
 /// 목록을 고르면 퀴즈 모드 선택 화면이 나타나고, 사용자가 "시작" 버튼을 눌러 퀴즈를 시작한다.
@@ -27,6 +30,9 @@ class _QuizPageState extends ConsumerState<QuizPage> {
   /// 목록 전체에서 만든 문항. 화면에는 [_setStart]부터 20개씩만 낸다.
   List<QuizQuestion> _allQuestions = const [];
 
+  /// 틀린 문제만 다시 푸는 동안의 문항. 원래 세트 위치는 그대로 둔다.
+  List<QuizQuestion>? _retryQuestions;
+
   /// 오답 보기를 뽑을 목록. 틀린 문제만 다시 풀 때도 쓴다.
   List<Kanji> _pool = const [];
   int _setStart = 0;
@@ -40,6 +46,10 @@ class _QuizPageState extends ConsumerState<QuizPage> {
   bool _showReading = false;
 
   List<QuizQuestion> get _questions {
+    final retry = _retryQuestions;
+    if (retry != null) {
+      return retry;
+    }
     final end = _setStart + kQuizSetSize;
     return _allQuestions.sublist(
       _setStart,
@@ -64,13 +74,12 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     final questions = buildQuiz(items: pool, mode: _mode);
     if (questions.isEmpty) {
       // 카드는 4장 이상이어도 뜻이 겹치면 서로 다른 보기 4개를 못 만든다.
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.quizEmpty(kQuizChoiceCount))),
-      );
+      showAppSnackBar(context, message: l10n.quizEmpty(kQuizChoiceCount));
     }
     setState(() {
       _pool = pool;
       _allQuestions = questions;
+      _retryQuestions = null;
       _setStart = 0;
       _startSet();
       _playing = questions.isNotEmpty;
@@ -85,18 +94,14 @@ class _QuizPageState extends ConsumerState<QuizPage> {
       mode: _mode,
     );
     if (questions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context).quizEmpty(kQuizChoiceCount),
-          ),
-        ),
+      showAppSnackBar(
+        context,
+        message: AppLocalizations.of(context).quizEmpty(kQuizChoiceCount),
       );
       return;
     }
     setState(() {
-      _allQuestions = questions;
-      _setStart = 0;
+      _retryQuestions = questions;
       _startSet();
       _playing = true;
     });
@@ -104,6 +109,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
 
   void _nextSet() {
     setState(() {
+      _retryQuestions = null;
       _setStart += kQuizSetSize;
       _startSet();
       _playing = true;
@@ -135,7 +141,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     });
   }
 
-  Widget _choiceRow(QuizQuestion question, int row, bool answered) {
+  Widget _choiceRow(QuizQuestion question, int row, bool answered, Tone tone) {
     return Row(
       children: [
         for (final column in [0, 1]) ...[
@@ -144,6 +150,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
             child: _ChoiceCard(
               label: question.choices[row * 2 + column],
               kanji: question.choiceKanji[row * 2 + column],
+              tone: tone,
               revealed: answered,
               correct:
                   answered && row * 2 + column == question.correctIndex,
@@ -176,6 +183,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     final session = ref.watch(studySessionProvider);
     final asyncCatalog = ref.watch(catalogControllerProvider);
     final playingDeck = widget.listId != null;
+    final pageBg = AppTheme.screenBackground(context);
 
     return PopScope(
       canPop: playingDeck || !session.hasKind,
@@ -185,11 +193,16 @@ class _QuizPageState extends ConsumerState<QuizPage> {
         }
         if (session.hasKind) {
           ref.read(studySessionProvider.notifier).clearKind();
+          context.go('/');
         }
       },
       child: Scaffold(
+        backgroundColor: pageBg,
         appBar: playingDeck
             ? AppBar(
+                backgroundColor: pageBg,
+                foregroundColor: AppTheme.inkColor(context),
+                surfaceTintColor: Colors.transparent,
                 title: Text(l10n.quizTitle),
               )
             : null,
@@ -234,10 +247,13 @@ class _QuizPageState extends ConsumerState<QuizPage> {
     AppLocalizations l10n,
     List<Kanji> items,
   ) {
+    final word = ref.watch(studySessionProvider).kind == EntryKind.word;
+    final tone = AppTheme.tone(context, word: word);
     if (_questions.isNotEmpty && !_playing) {
       final remaining = _allQuestions.length - (_setStart + kQuizSetSize);
       return _ResultView(
         l10n: l10n,
+        tone: tone,
         correct: _correctCount,
         total: _questions.length,
         wrongs: _wrongAnswers,
@@ -246,6 +262,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
             : (remaining < kQuizSetSize ? remaining : kQuizSetSize),
         onRetryWrong: _retryWrong,
         onNextSet: _nextSet,
+        onBackToList: () => Navigator.of(context).pop(),
       );
     }
     if (!_playing) {
@@ -259,75 +276,47 @@ class _QuizPageState extends ConsumerState<QuizPage> {
             child: Text(
               l10n.quizEmpty(kQuizChoiceCount),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+                color: AppTheme.inkColor(context),
+              ),
             ),
           ),
         );
       }
 
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+              child: Text(
                 l10n.quizModeSelect,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
                     ),
               ),
-              const SizedBox(height: 48),
-              SizedBox(
-                width: double.infinity,
-                height: 80,
-                child: FilledButton(
-                  onPressed: () {
-                    setState(() => _mode = QuizMode.meaning);
-                    _begin();
-                  },
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.quizModePickLiteral,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 80,
-                child: FilledButton(
-                  onPressed: () {
-                    setState(() => _mode = QuizMode.literal);
-                    _begin();
-                  },
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.quizModePickMeaning,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+            _QuizModeCard(
+              label: l10n.quizModePickLiteral,
+              onTap: () {
+                setState(() => _mode = QuizMode.meaning);
+                _begin();
+              },
+            ),
+            const SizedBox(height: 10),
+            _QuizModeCard(
+              label: l10n.quizModePickMeaning,
+              onTap: () {
+                setState(() => _mode = QuizMode.literal);
+                _begin();
+              },
+            ),
+          ],
         ),
       );
     }
@@ -340,6 +329,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
           Text(
             l10n.quizProgress(_index + 1, _questions.length),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.inkColor(context),
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -347,7 +337,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
           Text(
             _guide(l10n, question),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF5C3A45),
+                  color: AppTheme.inkColor(context),
                   fontWeight: FontWeight.w600,
                 ),
           ),
@@ -355,11 +345,18 @@ class _QuizPageState extends ConsumerState<QuizPage> {
           Expanded(
             flex: 2,
             child: DecoratedBox(
-              decoration: AppTheme.softCard(context),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppTheme.cardColor(context)
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: tone.border, width: 2),
+              ),
               child: _QuizPrompt(
                 kanji: question.prompt,
                 mode: question.mode,
                 l10n: l10n,
+                word: word,
                 showReading: _showReading,
                 onToggleReading: () {
                   setState(() => _showReading = !_showReading);
@@ -374,7 +371,7 @@ class _QuizPageState extends ConsumerState<QuizPage> {
               children: [
                 for (final row in [0, 1]) ...[
                   if (row == 1) const SizedBox(height: 10),
-                  Expanded(child: _choiceRow(question, row, answered)),
+                  Expanded(child: _choiceRow(question, row, answered, tone)),
                 ],
               ],
             ),
@@ -382,38 +379,76 @@ class _QuizPageState extends ConsumerState<QuizPage> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 48,
-            child: OutlinedButton(
-              onPressed: answered ? null : () => _answer(null),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.meaningPink,
-                side: BorderSide(
-                  color: answered
-                      ? AppTheme.cardBorder
-                      : AppTheme.meaningPink,
-                  width: 1.5,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              child: Text(
-                l10n.quizDontKnow,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
             height: 52,
             child: answered
-                ? _NextGaugeButton(label: l10n.quizNextArrow, onAdvance: _next)
-                : const SizedBox.shrink(),
+                ? _NextGaugeButton(
+                    label: l10n.quizNextArrow,
+                    tone: tone,
+                    onAdvance: _next,
+                  )
+                : OutlinedButton(
+                    onPressed: () => _answer(null),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: tone.accent,
+                      side: BorderSide(color: tone.accent, width: 1.5),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.quizDontKnow,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 퀴즈 모드 한 줄. 목록 카드와 같은 흰 카드에 오른쪽 화살표.
+class _QuizModeCard extends StatelessWidget {
+  const _QuizModeCard({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: isDark ? AppTheme.cardColor(context) : Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppTheme.cardLine(context),
+              width: 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppTheme.chevron),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -425,6 +460,7 @@ class _QuizPrompt extends StatelessWidget {
     required this.kanji,
     required this.mode,
     required this.l10n,
+    required this.word,
     required this.showReading,
     required this.onToggleReading,
   });
@@ -432,6 +468,7 @@ class _QuizPrompt extends StatelessWidget {
   final Kanji kanji;
   final QuizMode mode;
   final AppLocalizations l10n;
+  final bool word;
   final bool showReading;
   final VoidCallback onToggleReading;
 
@@ -441,6 +478,8 @@ class _QuizPrompt extends StatelessWidget {
         mode == QuizMode.meaning ? kanji.literal : kanji.displayMeaning;
     final readings = _readingLine();
 
+    final tone = AppTheme.tone(context, word: word);
+    final glyph = AppTheme.inkColor(context);
     return Stack(
       children: [
         Padding(
@@ -454,7 +493,7 @@ class _QuizPrompt extends StatelessWidget {
                   main,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                        color: const Color(0xFF5C3A45),
+                        color: glyph,
                         fontWeight: mode == QuizMode.meaning
                             ? FontWeight.w600
                             : FontWeight.bold,
@@ -475,7 +514,7 @@ class _QuizPrompt extends StatelessWidget {
                                 .textTheme
                                 .bodyMedium
                                 ?.copyWith(
-                                  color: const Color(0xFF5C3A45),
+                                  color: glyph,
                                   fontWeight: FontWeight.w600,
                                 ),
                           ),
@@ -495,7 +534,7 @@ class _QuizPrompt extends StatelessWidget {
               onPressed: onToggleReading,
               icon: Icon(
                 showReading ? Icons.lightbulb : Icons.lightbulb_outline,
-                color: AppTheme.sakura,
+                color: tone.icon,
               ),
             ),
           ),
@@ -523,6 +562,7 @@ class _ChoiceCard extends StatelessWidget {
   const _ChoiceCard({
     required this.label,
     required this.kanji,
+    required this.tone,
     required this.revealed,
     required this.correct,
     required this.wrong,
@@ -531,6 +571,7 @@ class _ChoiceCard extends StatelessWidget {
 
   final String label;
   final Kanji kanji;
+  final Tone tone;
   final bool revealed;
   final bool correct;
   final bool wrong;
@@ -547,18 +588,21 @@ class _ChoiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final idle = isDark ? AppTheme.cardColor(context) : Colors.white;
+    final ink = AppTheme.inkColor(context);
+    const correctGreen = Color(0xFF2E7D32);
+    const wrongRed = Color(0xFFE53935);
     final color = correct
-        ? const Color(0xFFE5F6E8)
+        ? (isDark ? const Color(0xFF1B3A24) : const Color(0xFFE5F6E8))
         : wrong
-            ? const Color(0xFFFDE8EC)
-            : (isDark
-                ? Theme.of(context).colorScheme.surfaceContainerHighest
-                : Colors.white);
+            ? (isDark ? const Color(0xFF3A1C22) : const Color(0xFFFDE8EC))
+            : idle;
     final border = correct
         ? const Color(0xFF43A047)
         : wrong
-            ? const Color(0xFFE53935)
-            : AppTheme.cardBorder;
+            ? wrongRed
+            : tone.border;
+    final mark = correct ? correctGreen : wrongRed;
     return Material(
       color: color,
       borderRadius: BorderRadius.circular(16),
@@ -586,9 +630,7 @@ class _ChoiceCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
-                            color: correct || wrong || !isDark
-                                ? const Color(0xFF5C3A45)
-                                : null,
+                            color: ink,
                           ),
                     ),
                     if (revealed && _reading.isNotEmpty) ...[
@@ -601,8 +643,7 @@ class _ChoiceCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: (isDark ? Colors.white : const Color(0xFF5C3A45))
-                              .withValues(alpha: 0.7),
+                          color: ink.withValues(alpha: 0.7),
                         ),
                       ),
                     ],
@@ -616,7 +657,11 @@ class _ChoiceCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.meaningPink.withValues(alpha: 0.9),
+                          color: correct || wrong
+                              ? mark
+                              : (isDark
+                                  ? const Color(0xFF9CA3AF)
+                                  : const Color(0xFF6B7280)),
                         ),
                       ),
                     ],
@@ -630,9 +675,7 @@ class _ChoiceCard extends StatelessWidget {
                   child: Icon(
                     correct ? Icons.check_circle : Icons.cancel,
                     size: 20,
-                    color: correct
-                        ? const Color(0xFF2E7D32)
-                        : const Color(0xFFE53935),
+                    color: mark,
                   ),
                 ),
             ],
@@ -645,9 +688,14 @@ class _ChoiceCard extends StatelessWidget {
 
 /// 답 고른 뒤 나타나는 다음 버튼. 1.2초 동안 색이 차오르면 스스로 넘어간다.
 class _NextGaugeButton extends StatefulWidget {
-  const _NextGaugeButton({required this.label, required this.onAdvance});
+  const _NextGaugeButton({
+    required this.label,
+    required this.tone,
+    required this.onAdvance,
+  });
 
   final String label;
+  final Tone tone;
   final VoidCallback onAdvance;
 
   @override
@@ -686,8 +734,13 @@ class _NextGaugeButtonState extends State<_NextGaugeButton>
 
   @override
   Widget build(BuildContext context) {
+    final accent = widget.tone.accent;
+    final track = Color.alphaBlend(
+      accent.withValues(alpha: 0.55),
+      const Color(0xFF1F2937),
+    );
     return Material(
-      color: AppTheme.progressPill,
+      color: track,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -701,7 +754,7 @@ class _NextGaugeButtonState extends State<_NextGaugeButton>
                 child: FractionallySizedBox(
                   widthFactor: _controller.value,
                   heightFactor: 1,
-                  child: const ColoredBox(color: AppTheme.meaningPink),
+                  child: ColoredBox(color: accent),
                 ),
               ),
             ),
@@ -709,7 +762,7 @@ class _NextGaugeButtonState extends State<_NextGaugeButton>
               child: Text(
                 widget.label,
                 style: const TextStyle(
-                  color: Color(0xFF7A3048),
+                  color: Colors.white,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
@@ -726,55 +779,87 @@ class _NextGaugeButtonState extends State<_NextGaugeButton>
 class _ResultView extends StatelessWidget {
   const _ResultView({
     required this.l10n,
+    required this.tone,
     required this.correct,
     required this.total,
     required this.wrongs,
     required this.nextSetCount,
     required this.onRetryWrong,
     required this.onNextSet,
+    required this.onBackToList,
   });
 
   final AppLocalizations l10n;
+  final Tone tone;
   final int correct;
   final int total;
   final List<QuizQuestion> wrongs;
   final int nextSetCount;
   final VoidCallback onRetryWrong;
   final VoidCallback onNextSet;
+  final VoidCallback onBackToList;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final ink = AppTheme.inkColor(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       child: Column(
         children: [
-          Text(l10n.quizResult, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            l10n.quizResult,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: ink),
+          ),
           const SizedBox(height: 4),
           Text(
             l10n.quizCorrectLabel,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ink),
           ),
           Text(
             l10n.quizScore(correct, total),
             style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: AppTheme.meaningPink,
+                  color: tone.accent,
                   fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              l10n.quizWrongList,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+          if (wrongs.isNotEmpty) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                l10n.quizWrongList,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+          ],
           Expanded(
             child: wrongs.isEmpty
-                ? Center(child: Text(l10n.quizAllCorrect))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 56,
+                          color: tone.accent,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.quizAllCorrect,
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
                 : ListView.separated(
                     itemCount: wrongs.length,
                     separatorBuilder: (context, index) =>
@@ -787,24 +872,32 @@ class _ResultView extends StatelessWidget {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.progressPill,
+                          color: isDark ? AppTheme.cardColor(context) : Colors.white,
                           borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark
+                                ? AppTheme.cardLine(context)
+                                : const Color(0xFFE5E7EB),
+                          ),
                         ),
                         child: Row(
                           children: [
                             Text(
                               kanji.literal,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
+                                color: ink,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
                                 kanji.displayMeaning,
-                                style: const TextStyle(
-                                  color: AppTheme.meaningPink,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? const Color(0xFF9CA3AF)
+                                      : const Color(0xFF4B5563),
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -817,51 +910,69 @@ class _ResultView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (wrongs.isNotEmpty)
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.meaningPink,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: onRetryWrong,
-                child: Text(
-                  l10n.quizRetryWrong(wrongs.length),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
+            _mainButton(l10n.quizRetryWrong(wrongs.length), onRetryWrong),
           if (nextSetCount > 0) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.meaningPink,
-                  side: const BorderSide(color: AppTheme.meaningPink, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            if (wrongs.isNotEmpty) const SizedBox(height: 10),
+            wrongs.isEmpty
+                ? _mainButton(l10n.quizNextSet(nextSetCount), onNextSet)
+                : _quietButton(
+                    isDark,
+                    l10n.quizNextSet(nextSetCount),
+                    onNextSet,
                   ),
-                ),
-                onPressed: onNextSet,
-                child: Text(
-                  l10n.quizNextSet(nextSetCount),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
           ],
+          if (wrongs.isEmpty && nextSetCount == 0)
+            _mainButton(l10n.quizBackToList, onBackToList),
         ],
+      ),
+    );
+  }
+
+  Widget _mainButton(String label, VoidCallback onPressed) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: tone.accent,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+
+  Widget _quietButton(bool isDark, String label, VoidCallback onPressed) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor:
+              isDark ? const Color(0xFF2C3038) : const Color(0xFFF3F4F6),
+          foregroundColor:
+              isDark ? const Color(0xFFE5E7EB) : const Color(0xFF374151),
+          elevation: 0,
+          side: BorderSide(
+            color: isDark ? const Color(0xFF3A404A) : const Color(0xFFE5E7EB),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
