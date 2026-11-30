@@ -95,11 +95,17 @@ class DictionaryEntry {
       id: '${prefix}_${listId}_$literal',
       literal: literal,
       jlpt: jlpt,
-      strokeCount: strokeCount,
+      strokeCount: 0,
       koreanMeaning: isWord ? meaningKo : meaningKo.replaceAll(' · ', '/'),
       meaningsKo: meanings.isEmpty ? [meaningKo] : meanings,
-      onYomi: onYomi.map((kana) => Reading(kana: kana)).toList(),
-      kunYomi: kunYomi.map((kana) => Reading(kana: kana)).toList(),
+      onYomi: onYomi
+          .take(3)
+          .map((kana) => Reading(kana: kana))
+          .toList(),
+      kunYomi: kunYomi
+          .take(3)
+          .map((kana) => Reading(kana: kana))
+          .toList(),
       examples: examples,
       kind: kind,
       listId: listId,
@@ -112,15 +118,19 @@ class DictionaryEntry {
   /// 사전에 비어 있는 항목은 추천 값을 남긴다.
   Kanji overlaySuggestion(Kanji suggestion) {
     final meaning = isWord ? meaningKo : meaningKo.replaceAll(' · ', '/');
-    final dictOn = onYomi.map((kana) => Reading(kana: kana)).toList();
-    final dictKun = kunYomi.map((kana) => Reading(kana: kana)).toList();
+    final dictOn = onYomi.take(3).map((kana) => Reading(kana: kana)).toList();
+    final dictKun = kunYomi.take(3).map((kana) => Reading(kana: kana)).toList();
     return suggestion.copyWith(
       koreanMeaning: meaning.isNotEmpty ? meaning : suggestion.koreanMeaning,
       meaningsKo: meanings.isNotEmpty
           ? meanings
           : (meaning.isNotEmpty ? [meaning] : suggestion.meaningsKo),
-      onYomi: dictOn.isNotEmpty ? dictOn : suggestion.onYomi,
-      kunYomi: dictKun.isNotEmpty ? dictKun : suggestion.kunYomi,
+      onYomi: dictOn.isNotEmpty
+          ? dictOn
+          : suggestion.onYomi.take(3).toList(),
+      kunYomi: dictKun.isNotEmpty
+          ? dictKun
+          : suggestion.kunYomi.take(3).toList(),
       jlpt: jlpt.isNotEmpty ? jlpt : suggestion.jlpt,
       strokeCount: strokeCount > 0 ? strokeCount : suggestion.strokeCount,
       reading: isWord && reading.isNotEmpty ? reading : suggestion.reading,

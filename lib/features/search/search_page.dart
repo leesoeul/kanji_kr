@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_snackbar.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/providers.dart';
 import '../../core/services/dictionary_db_service.dart';
@@ -83,22 +84,78 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final l10n = AppLocalizations.of(context);
     final dbState = ref.watch(dictionaryDbProvider);
     final hasQuery = _query.text.trim().isNotEmpty;
+    final wordMode = ref.watch(studySessionProvider).kind == EntryKind.word;
+    final tone = AppTheme.tone(context, word: wordMode);
 
+    final ink = AppTheme.inkColor(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? const Color(0xFF2E323B) : AppTheme.hairline;
+    final fieldIcon = isDark ? const Color(0xFF9CA3AF) : AppTheme.chevron;
+    final modeAccent = wordMode ? AppTheme.wordAccent : AppTheme.kanjiAccent;
+    final chipFill = isDark
+        ? (wordMode ? const Color(0xFF1A3830) : const Color(0xFF3A2229))
+        : (wordMode ? AppTheme.wordSoft : AppTheme.kanjiSoft);
+    final chipForeground = isDark
+        ? (wordMode ? const Color(0xFF4ADE80) : const Color(0xFFF472B6))
+        : modeAccent;
+    final chipBorder = isDark ? chipForeground : chipFill;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.searchTab)),
-      body: Column(
+      backgroundColor: AppTheme.screenBackground(context),
+      body: SafeArea(
+        child: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 12, 8),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: () async {
+                    await ref.read(studySessionProvider.notifier).clearKind();
+                    if (context.mounted) {
+                      context.go('/');
+                    }
+                  },
+                  icon: Icon(Icons.home_outlined, color: ink),
+                ),
+                Expanded(
+                  child: Text(
+                    l10n.searchTab,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () =>
+                      ref.read(studyPrefsProvider.notifier).toggleDark(),
+                  icon: Icon(
+                    isDark
+                        ? Icons.dark_mode_outlined
+                        : Icons.wb_sunny_outlined,
+                    color: ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
               controller: _query,
               autofocus: true,
+              cursorColor: modeAccent,
+              style: TextStyle(
+                color: isDark ? const Color(0xFFF3F4F6) : AppTheme.ink,
+              ),
               textInputAction: TextInputAction.search,
               onChanged: _onChanged,
               onSubmitted: (_) => _runSearch(),
               decoration: InputDecoration(
                 hintText: l10n.dictionaryHint,
-                prefixIcon: const Icon(Icons.search, color: AppTheme.sakura),
+                hintStyle: TextStyle(color: fieldIcon),
+                prefixIcon: Icon(Icons.search, color: fieldIcon),
                 suffixIcon: hasQuery
                     ? IconButton(
                         icon: const Icon(Icons.close),
@@ -106,24 +163,21 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       )
                     : null,
                 filled: true,
-                fillColor: AppTheme.cardColor(context),
+                fillColor: isDark ? const Color(0xFF1E2025) : Colors.white,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.cardBorder),
+                  borderSide: BorderSide(color: line),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppTheme.cardBorder,
-                    width: 1.5,
-                  ),
+                  borderSide: BorderSide(color: line),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppTheme.sakura,
-                    width: 2,
+                  borderSide: BorderSide(
+                    color: modeAccent,
+                    width: 1.5,
                   ),
                 ),
               ),
@@ -138,22 +192,18 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   (DictionaryFilter.kanji, l10n.filterKanji),
                   (DictionaryFilter.word, l10n.filterWord),
                 ]) ...[
-                  ChoiceChip(
-                    label: Text(label),
+                  _FilterChip(
+                    label: label,
                     selected: _filter == filter,
-                    onSelected: (_) => _setFilter(filter),
-                    showCheckmark: false,
-                    selectedColor: AppTheme.progressPill,
-                    side: const BorderSide(color: AppTheme.cardBorder),
-                    labelStyle: TextStyle(
-                      color: _filter == filter ? AppTheme.meaningPink : null,
-                      fontWeight: _filter == filter
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    onTap: () => _setFilter(filter),
+                    fill: chipFill,
+                    foreground: chipForeground,
+                    border: chipBorder,
+                    idleFill: isDark ? const Color(0xFF1E2025) : Colors.white,
+                    idleBorder: line,
+                    idleForeground: isDark
+                        ? const Color(0xFF9CA3AF)
+                        : const Color(0xFF6B7280),
                   ),
                   const SizedBox(width: 8),
                 ],
@@ -163,18 +213,41 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           const SizedBox(height: 8),
           Expanded(
             child: dbState.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => Center(
+                child: CircularProgressIndicator(color: modeAccent),
+              ),
               error: (error, _) => Center(child: Text('$error')),
               data: (_) {
                 if (!hasQuery) {
                   return Center(
-                    child: Text(
-                      l10n.dictionaryEmptyQuery,
-                      style: TextStyle(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.5),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.search_rounded,
+                            size: 36,
+                            color: Color(0xFF4B5563),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _filter == DictionaryFilter.all
+                                ? l10n.dictionaryEmptyQuery
+                                : l10n.dictionaryEmptyQueryKind(
+                                    _filter == DictionaryFilter.kanji
+                                        ? l10n.kindKanji
+                                        : l10n.kindWord,
+                                  ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );
@@ -191,6 +264,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       return _AiFooter(
                         showEmpty: _results.isEmpty,
                         onTap: _openAiAdd,
+                        tone: tone,
                       );
                     }
                     final entry = _results[index];
@@ -198,8 +272,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       entry: entry,
                       onTap: () => entry.isSeed
                           ? context.push('/kanji/${entry.sourceId}?reveal=1')
-                          : _showEntryDetail(entry),
+                          : _showEntryDetail(entry, tone),
                       onAdd: () => _pickListAndAdd(entry),
+                      tone: tone,
                     );
                   },
                 );
@@ -207,12 +282,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
 
   /// 외부 사전 항목은 카탈로그에 카드가 없어서 시트로 보여 준다.
-  Future<void> _showEntryDetail(DictionaryEntry entry) async {
+  Future<void> _showEntryDetail(DictionaryEntry entry, Tone tone) async {
     final add = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
@@ -224,7 +300,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => _EntryDetailSheet(entry: entry),
+      builder: (sheetContext) => _EntryDetailSheet(entry: entry, tone: tone),
     );
     if (add == true && mounted) {
       await _pickListAndAdd(entry);
@@ -233,11 +309,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   Future<void> _pickListAndAdd(DictionaryEntry entry) async {
     final l10n = AppLocalizations.of(context);
+    final sessionWord =
+        ref.read(studySessionProvider).kind == EntryKind.word;
     final picked = await showListPickSheet(
       context,
       ref,
       kind: entry.kind,
       literal: entry.literal,
+      accentWord: sessionWord,
     );
     if (picked == null || !mounted) {
       return;
@@ -249,15 +328,83 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            error == null ? l10n.addedToList(listTitle) : l10n.alreadyExists,
+    final added = error == null;
+    final accent =
+        entry.isWord ? const Color(0xFF6EE7B7) : const Color(0xFFF9A8D4);
+    showAppSnackBar(
+      context,
+      message: added
+          ? l10n.addedKindToList(
+              listTitle,
+              entry.isWord ? l10n.kindWord : l10n.kindKanji,
+            )
+          : l10n.alreadyExists,
+      duration: const Duration(milliseconds: 2500),
+      action: added
+          ? SnackBarAction(
+              label: l10n.snackbarGo,
+              textColor: accent,
+              onPressed: () {
+                ScaffoldMessenger.of(context).clearSnackBars();
+                context.push(
+                  '/deck/${Uri.encodeComponent(listId)}?kind=${entry.kind.jsonName}',
+                );
+              },
+            )
+          : null,
+    );
+  }
+
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.fill,
+    required this.foreground,
+    required this.border,
+    required this.idleFill,
+    required this.idleBorder,
+    required this.idleForeground,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color fill;
+  final Color foreground;
+  final Color border;
+  final Color idleFill;
+  final Color idleBorder;
+  final Color idleForeground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? fill : idleFill,
+      shape: StadiumBorder(
+        side: BorderSide(color: selected ? border : idleBorder),
+      ),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? foreground : idleForeground,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              fontSize: 14,
+            ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
 
@@ -266,17 +413,22 @@ class _ResultRow extends StatelessWidget {
     required this.entry,
     required this.onTap,
     required this.onAdd,
+    required this.tone,
   });
 
   final DictionaryEntry entry;
   final VoidCallback onTap;
   final VoidCallback onAdd;
+  final Tone tone;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final quiet =
         Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5);
+    final secondary = entry.isWord
+        ? (entry.reading == entry.literal ? '' : entry.reading)
+        : [...entry.kunYomi, ...entry.onYomi].take(3).join('・');
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -302,13 +454,12 @@ class _ResultRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (entry.reading.isNotEmpty &&
-                      entry.reading != entry.literal)
+                  if (secondary.isNotEmpty)
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        entry.reading,
+                        secondary,
                         maxLines: 1,
                         style: TextStyle(fontSize: 13, color: quiet),
                       ),
@@ -329,8 +480,8 @@ class _ResultRow extends StatelessWidget {
             FilledButton.icon(
               onPressed: onAdd,
               style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.progressPill,
-                foregroundColor: AppTheme.meaningPink,
+                backgroundColor: tone.soft,
+                foregroundColor: tone.accent,
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 shape: const StadiumBorder(),
@@ -347,9 +498,10 @@ class _ResultRow extends StatelessWidget {
 }
 
 class _EntryDetailSheet extends StatelessWidget {
-  const _EntryDetailSheet({required this.entry});
+  const _EntryDetailSheet({required this.entry, required this.tone});
 
   final DictionaryEntry entry;
+  final Tone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +562,7 @@ class _EntryDetailSheet extends StatelessWidget {
                   entry.meaningKo,
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: AppTheme.meaningPink,
+                    color: tone.accent,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -418,11 +570,9 @@ class _EntryDetailSheet extends StatelessWidget {
               const SizedBox(height: 8),
               if (!entry.isWord) ...[
                 if (entry.kunYomi.isNotEmpty)
-                  row(l10n.kunYomi, entry.kunYomi.join('・')),
+                  row(l10n.kunYomi, entry.kunYomi.take(3).join('・')),
                 if (entry.onYomi.isNotEmpty)
-                  row(l10n.onYomi, entry.onYomi.join('・')),
-                if (entry.strokeCount > 0)
-                  row('', l10n.strokeCountLabel(entry.strokeCount)),
+                  row(l10n.onYomi, entry.onYomi.take(3).join('・')),
               ],
               if (entry.jlpt.isNotEmpty) row('', l10n.jlptLevel(entry.jlpt)),
               if (entry.examples.isNotEmpty) ...[
@@ -436,7 +586,7 @@ class _EntryDetailSheet extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.meaningPink,
+                  backgroundColor: tone.accent,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -455,10 +605,15 @@ class _EntryDetailSheet extends StatelessWidget {
 }
 
 class _AiFooter extends StatelessWidget {
-  const _AiFooter({required this.showEmpty, required this.onTap});
+  const _AiFooter({
+    required this.showEmpty,
+    required this.onTap,
+    required this.tone,
+  });
 
   final bool showEmpty;
   final VoidCallback onTap;
+  final Tone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -482,15 +637,21 @@ class _AiFooter extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: onTap,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.meaningPink,
-              side: const BorderSide(color: AppTheme.cardBorder, width: 1.5),
+              foregroundColor: tone.accent,
+              side: BorderSide(color: tone.accent, width: 1.5),
               minimumSize: const Size.fromHeight(48),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
-            icon: const Icon(Icons.auto_awesome),
-            label: Text(l10n.aiFindAndAdd),
+            icon: const Icon(Icons.auto_awesome, size: 18),
+            label: Text(
+              l10n.aiFindAndAdd,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(fontSize: 13),
+            ),
           ),
         ],
       ),
