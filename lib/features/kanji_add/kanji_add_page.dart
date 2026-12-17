@@ -210,6 +210,8 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
       ),
       body: Form(
         key: _formKey,
+        // 저장으로 경고가 뜬 뒤에는 입력·AI 채움이 바로 다시 검사되게 한다.
+        autovalidateMode: AutovalidateMode.onUserInteractionIfError,
         child: ListView(
           key: ValueKey(_formNonce),
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
@@ -546,6 +548,8 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
       _exampleJp.clear();
       _exampleKo.clear();
     });
+    // 비운 칸을 다시 필수로 경고하지 않는다.
+    _formKey.currentState?.clearError();
   }
 
   Future<void> _delete(AppLocalizations l10n) async {
@@ -769,6 +773,9 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
         _exampleKo.text = suggestion.examples.first.ko;
       }
     });
+
+    // 비어 있어서 떠 있던 필수 경고를 채운 값으로 바로 다시 판정한다.
+    _formKey.currentState?.validate();
 
     // 다이얼로그 닫기
     Navigator.of(context).pop();
