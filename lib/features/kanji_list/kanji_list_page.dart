@@ -44,7 +44,6 @@ class KanjiListPage extends ConsumerWidget {
             body: HomeBrowseBody(
               catalog: catalog,
               session: session,
-              isDark: ref.watch(studyPrefsProvider).isDark,
               openAs: ListOpenTarget.deck,
               titleOverride: session.kind == EntryKind.word
                   ? l10n.deckWord

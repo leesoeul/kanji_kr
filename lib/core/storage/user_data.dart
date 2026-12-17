@@ -15,7 +15,7 @@ class UserData {
     required this.favoriteIds,
     required this.userKanjis,
     this.alwaysShowAnswer = false,
-    this.isDark = false,
+    this.themeMode,
     this.selectedListId = '',
     this.selectedKind = '',
     this.userDecks = const [],
@@ -31,7 +31,12 @@ class UserData {
 
   /// 정답 버튼을 더블탭하면 켜진다. 모든 카드에 답을 항상 보여 준다.
   final bool alwaysShowAnswer;
-  final bool isDark;
+
+  /// `light` 또는 `dark`. 없으면 시스템 설정을 따른다.
+  ///
+  /// 토글을 누르기 전에는 저장하지 않는다. 예전 저장본의 `isDark: true`만
+  /// 다크로 이어 받고, `false`는 기본값이라 시스템으로 둔다.
+  final String? themeMode;
 
   /// 홈에서 마지막에 고른 목록 id. 비어 있으면 목록 고르기 화면.
   final String selectedListId;
@@ -67,7 +72,7 @@ class UserData {
           Kanji.fromJson(item as Map<String, dynamic>),
       ],
       alwaysShowAnswer: json['alwaysShowAnswer'] as bool? ?? false,
-      isDark: json['isDark'] as bool? ?? false,
+      themeMode: _themeModeFromJson(json),
       selectedListId: _normalizeListId(json['selectedListId'] as String?),
       selectedKind: json['selectedKind'] as String? ?? '',
       userDecks: [
@@ -84,7 +89,8 @@ class UserData {
         'favoriteIds': favoriteIds.toList(),
         'userKanjis': userKanjis.map((item) => item.toJson()).toList(),
         'alwaysShowAnswer': alwaysShowAnswer,
-        'isDark': isDark,
+        'isDark': themeMode == 'dark',
+        if (themeMode != null) 'themeMode': themeMode,
         'selectedListId': selectedListId,
         'selectedKind': selectedKind,
         'userDecks': userDecks.map((item) => item.toJson()).toList(),
@@ -97,7 +103,7 @@ class UserData {
     Set<String>? favoriteIds,
     List<Kanji>? userKanjis,
     bool? alwaysShowAnswer,
-    bool? isDark,
+    Object? themeMode = _keep,
     String? selectedListId,
     String? selectedKind,
     List<UserDeck>? userDecks,
@@ -109,7 +115,7 @@ class UserData {
       favoriteIds: favoriteIds ?? this.favoriteIds,
       userKanjis: userKanjis ?? this.userKanjis,
       alwaysShowAnswer: alwaysShowAnswer ?? this.alwaysShowAnswer,
-      isDark: isDark ?? this.isDark,
+      themeMode: identical(themeMode, _keep) ? this.themeMode : themeMode as String?,
       selectedListId: selectedListId ?? this.selectedListId,
       selectedKind: selectedKind ?? this.selectedKind,
       userDecks: userDecks ?? this.userDecks,
@@ -118,6 +124,23 @@ class UserData {
       seedRevision: seedRevision ?? this.seedRevision,
     );
   }
+}
+
+const _keep = Object();
+
+/// `themeMode`가 없으면 시스템. 예전 `isDark: true`만 다크로 옮긴다.
+String? _themeModeFromJson(Map<String, dynamic> json) {
+  final raw = json['themeMode'];
+  if (raw == 'light' || raw == 'dark') {
+    return raw as String;
+  }
+  if (json.containsKey('themeMode')) {
+    return null;
+  }
+  if (json['isDark'] == true) {
+    return 'dark';
+  }
+  return null;
 }
 
 /// 비어 있으면 홈이 카드가 아니라 선택 화면을 연다.

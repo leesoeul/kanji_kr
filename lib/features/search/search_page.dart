@@ -128,8 +128,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () =>
-                      ref.read(studyPrefsProvider.notifier).toggleDark(),
+                  onPressed: () => ref
+                      .read(studyPrefsProvider.notifier)
+                      .toggleDark(currentlyDark: isDark),
                   icon: Icon(
                     isDark
                         ? Icons.dark_mode_outlined

@@ -214,7 +214,6 @@ class _QuizPageState extends ConsumerState<QuizPage> {
               return HomeBrowseBody(
                 catalog: catalog,
                 session: session,
-                isDark: ref.watch(studyPrefsProvider).isDark,
                 openAs: ListOpenTarget.quiz,
                 titleOverride: l10n.quizTitle,
               );

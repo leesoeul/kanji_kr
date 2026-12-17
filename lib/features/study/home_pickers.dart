@@ -24,14 +24,12 @@ class HomeBrowseBody extends ConsumerWidget {
     super.key,
     required this.catalog,
     required this.session,
-    required this.isDark,
     this.openAs = ListOpenTarget.study,
     this.titleOverride,
   });
 
   final CatalogState catalog;
   final StudySession session;
-  final bool isDark;
 
   /// 목록 선택 시 열 페이지.
   final ListOpenTarget openAs;
@@ -48,7 +46,6 @@ class HomeBrowseBody extends ConsumerWidget {
       child: _ListStep(
         catalog: catalog,
         kind: session.kind!,
-        isDark: isDark,
         openAs: openAs,
         titleOverride: titleOverride,
       ),
@@ -144,14 +141,12 @@ class _ListStep extends ConsumerWidget {
   const _ListStep({
     required this.catalog,
     required this.kind,
-    required this.isDark,
     required this.openAs,
     this.titleOverride,
   });
 
   final CatalogState catalog;
   final EntryKind kind;
-  final bool isDark;
   final ListOpenTarget openAs;
   final String? titleOverride;
 
@@ -177,7 +172,6 @@ class _ListStep extends ConsumerWidget {
         _BrowseHeader(
           title: titleOverride ??
               (kind == EntryKind.word ? l10n.kindWord : l10n.kindKanji),
-          isDark: isDark,
           onBack: () async {
             await ref.read(studySessionProvider.notifier).clearKind();
             if (context.mounted) {
@@ -279,12 +273,10 @@ class _ListStep extends ConsumerWidget {
 class _BrowseHeader extends ConsumerWidget {
   const _BrowseHeader({
     required this.title,
-    required this.isDark,
     required this.onBack,
   });
 
   final String title;
-  final bool isDark;
   final VoidCallback? onBack;
 
   @override
@@ -312,9 +304,14 @@ class _BrowseHeader extends ConsumerWidget {
           ),
           KanjiSearchButton(color: AppTheme.inkColor(context)),
           IconButton(
-            onPressed: () => ref.read(studyPrefsProvider.notifier).toggleDark(),
+            onPressed: () => ref.read(studyPrefsProvider.notifier).toggleDark(
+                  currentlyDark:
+                      Theme.of(context).brightness == Brightness.dark,
+                ),
             icon: Icon(
-              isDark ? Icons.dark_mode_outlined : Icons.wb_sunny_outlined,
+              Theme.of(context).brightness == Brightness.dark
+                  ? Icons.dark_mode_outlined
+                  : Icons.wb_sunny_outlined,
               color: AppTheme.inkColor(context),
             ),
           ),

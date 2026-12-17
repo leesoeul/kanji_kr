@@ -46,11 +46,14 @@ class UserStore {
   }
 
   /// 넘긴 필드만 갈아끼운다. null은 기존 값 유지.
+  ///
+  /// [themeMode]는 `light`/`dark`만 저장한다. 넘기지 않으면 기존 선택을 둔다.
   Future<void> patch({
     Set<String>? favoriteIds,
     List<Kanji>? userKanjis,
     bool? alwaysShowAnswer,
-    bool? isDark,
+    String? themeMode,
+    bool setThemeMode = false,
     String? selectedListId,
     String? selectedKind,
     List<UserDeck>? userDecks,
@@ -58,12 +61,13 @@ class UserStore {
     bool? userListHidden,
     int? seedRevision,
   }) {
+    final data = load();
     return save(
-      load().copyWith(
+      data.copyWith(
         favoriteIds: favoriteIds,
         userKanjis: userKanjis,
         alwaysShowAnswer: alwaysShowAnswer,
-        isDark: isDark,
+        themeMode: setThemeMode ? themeMode : data.themeMode,
         selectedListId: selectedListId,
         selectedKind: selectedKind,
         userDecks: userDecks,

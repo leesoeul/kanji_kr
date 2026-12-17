@@ -11,24 +11,61 @@ import 'shared/models/study_list.dart';
 
 /// 루트 위젯. 라우터·테마·로케일을 여기서 묶는다.
 ///
-/// 다크 모드는 [studyPrefsProvider]와 연동한다 (학습 화면 해 아이콘).
+/// 테마를 직접 고른 기록이 없으면 [ThemeMode.system].
 /// ja ARB는 있지만 UI locale은 한국어로 고정한다.
-class KanjiKrApp extends ConsumerWidget {
+class KanjiKrApp extends ConsumerStatefulWidget {
   const KanjiKrApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KanjiKrApp> createState() => _KanjiKrAppState();
+}
+
+class _KanjiKrAppState extends ConsumerState<KanjiKrApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    setState(() {});
+  }
+
+  bool _resolvedDark(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.dark:
+        return true;
+      case ThemeMode.light:
+        return false;
+      case ThemeMode.system:
+        return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+            Brightness.dark;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final prefs = ref.watch(studyPrefsProvider);
     final word = ref.watch(studySessionProvider).kind == EntryKind.word;
-    updateWebThemeColor(prefs.isDark ? '#121316' : '#F4F5F7');
+    updateWebThemeColor(
+      _resolvedDark(prefs.themeMode) ? '#121316' : '#F4F5F7',
+    );
 
     return MaterialApp.router(
       title: '하루 탄고',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: prefs.isDark ? ThemeMode.dark : ThemeMode.light,
+      themeMode: prefs.themeMode,
       locale: const Locale('ko'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

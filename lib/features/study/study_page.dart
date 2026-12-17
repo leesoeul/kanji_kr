@@ -128,7 +128,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final prefs = ref.watch(studyPrefsProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final session = ref.watch(studySessionProvider);
     final asyncCatalog = ref.watch(catalogControllerProvider);
 
@@ -173,7 +173,6 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                 return HomeBrowseBody(
                   catalog: catalog,
                   session: session,
-                  isDark: prefs.isDark,
                   openAs: ListOpenTarget.study,
                   titleOverride: l10n.homeTitle,
                 );
@@ -202,12 +201,13 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                       title: listTitle,
                       current: 0,
                       total: 0,
-                      isDark: prefs.isDark,
+                      isDark: isDark,
                       word: sourceKind == EntryKind.word,
                       canShuffle: false,
                       onBack: onHeaderBack,
-                      onToggleDark: () =>
-                          ref.read(studyPrefsProvider.notifier).toggleDark(),
+                      onToggleDark: () => ref
+                          .read(studyPrefsProvider.notifier)
+                          .toggleDark(currentlyDark: isDark),
                       onSearch: null,
                       onShuffle: null,
                     ),
@@ -254,12 +254,13 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                     title: listTitle,
                     current: safeIndex + 1,
                     total: kanjis.length,
-                    isDark: prefs.isDark,
+                    isDark: isDark,
                     word: sourceKind == EntryKind.word,
                     canShuffle: kanjis.length > 1,
                     onBack: onHeaderBack,
-                    onToggleDark: () =>
-                        ref.read(studyPrefsProvider.notifier).toggleDark(),
+                    onToggleDark: () => ref
+                        .read(studyPrefsProvider.notifier)
+                        .toggleDark(currentlyDark: isDark),
                     onSearch: () => _openSearch(kanjis, l10n, sourceKind),
                     onShuffle: () {
                       setState(() {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/kanji_detail/kanji_detail_repository.dart';
@@ -259,13 +260,26 @@ final catalogControllerProvider =
   CatalogController.new,
 );
 
-/// 다크 모드만 로컬 JSON에 남긴다. 정답 고정은 학습 화면을 나가는 순간 사라진다.
+/// 테마 선택. 토글 전에는 [ThemeMode.system].
+///
+/// 정답 고정은 학습 화면을 나가는 순간 사라진다.
 class StudyPrefs {
   const StudyPrefs({
-    required this.isDark,
+    required this.themeMode,
   });
 
-  final bool isDark;
+  final ThemeMode themeMode;
+}
+
+ThemeMode _themeModeOf(String? stored) {
+  switch (stored) {
+    case 'dark':
+      return ThemeMode.dark;
+    case 'light':
+      return ThemeMode.light;
+    default:
+      return ThemeMode.system;
+  }
 }
 
 /// 학습 표시 설정을 [UserStore]와 동기화한다.
@@ -273,13 +287,17 @@ class StudyPrefsNotifier extends Notifier<StudyPrefs> {
   @override
   StudyPrefs build() {
     final data = ref.read(userStoreProvider).load();
-    return StudyPrefs(isDark: data.isDark);
+    return StudyPrefs(themeMode: _themeModeOf(data.themeMode));
   }
 
-  Future<void> toggleDark() async {
-    final next = !state.isDark;
-    await ref.read(userStoreProvider).patch(isDark: next);
-    state = StudyPrefs(isDark: next);
+  /// 지금 화면에 보이는 밝기의 반대로 고정한다.
+  Future<void> toggleDark({required bool currentlyDark}) async {
+    final next = currentlyDark ? ThemeMode.light : ThemeMode.dark;
+    await ref.read(userStoreProvider).patch(
+          themeMode: next == ThemeMode.dark ? 'dark' : 'light',
+          setThemeMode: true,
+        );
+    state = StudyPrefs(themeMode: next);
   }
 }
 
