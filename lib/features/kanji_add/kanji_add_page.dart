@@ -555,17 +555,29 @@ class _KanjiAddPageState extends ConsumerState<KanjiAddPage> {
     }
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        final accent = _isWord ? AppTheme.wordAccent : AppTheme.kanjiAccent;
         return AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF1E2025) : Colors.white,
+          surfaceTintColor: Colors.transparent,
           title: Text(l10n.delete),
           content: Text(l10n.deleteKanjiConfirm),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF6B7280),
+              ),
               child: Text(l10n.cancel),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+              ),
               child: Text(l10n.delete),
             ),
           ],
